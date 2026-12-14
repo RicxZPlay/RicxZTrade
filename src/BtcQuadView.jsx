@@ -324,6 +324,7 @@ const BtcQuadChart = memo(function BtcQuadChart({
   const extraBandLineRefs = useRef([]);
   const extraBandMiddleLineRefs = useRef([]);
   const pivotLineRefs = useRef([]);
+  const pivotOverlayRef = useRef(null);
   const lrcLineRef = useRef(null);
   const lsmaLineRef = useRef(null);
   const extraLsmaLineRef = useRef(null);
@@ -546,7 +547,14 @@ const BtcQuadChart = memo(function BtcQuadChart({
         title: "",
       });
     });
+    if (showPivots) {
+      pivotOverlayRef.current = createPivotOverlay(chart, priceSeries, isCompact, pivotConfig.color);
+      priceSeries.attachPrimitive(pivotOverlayRef.current);
+    }
+    // Keep native series for autoscaling. The pane primitive draws the projected levels.
     const pivotLines = Array.from({ length: pivotLineCount }, () => chart.addSeries(LineSeries, {
+      lineVisible: false,
+      crosshairMarkerVisible: false,
       color: pivotConfig?.color || BTC_PIVOT_COLOR,
       lineWidth: 1,
       priceLineVisible: false,
@@ -808,6 +816,7 @@ const BtcQuadChart = memo(function BtcQuadChart({
       extraBandLineRefs.current = [];
       extraBandMiddleLineRefs.current = [];
       pivotLineRefs.current = [];
+      pivotOverlayRef.current = null;
       lrcLineRef.current = null;
       lsmaLineRef.current = null;
       extraLsmaLineRef.current = null;
@@ -970,6 +979,10 @@ const BtcQuadChart = memo(function BtcQuadChart({
           incrementalSync
         );
       });
+      if (pivotOverlayRef.current) {
+        pivotOverlayRef.current.lines = pivotLineData;
+        pivotOverlayRef.current.meta = chartMetaRef.current;
+      }
       pivotLineRefs.current.forEach((series, index) => {
         syncSeriesData(
           series,
@@ -1154,15 +1167,6 @@ const BtcQuadChart = memo(function BtcQuadChart({
               lower={bandFillData?.lower}
               series={drawingContext.series}
               upper={bandFillData?.upper}
-            />
-          ) : null}
-          {showPivots ? (
-            <PivotLabels
-              chart={drawingContext.chart}
-              chartMeta={chartMeta}
-              compact={isCompact}
-              lines={pivotLineData}
-              series={drawingContext.series}
             />
           ) : null}
           {[...drawings, draftDrawing].filter(Boolean).map((drawing) => (
@@ -1813,64 +1817,32 @@ function BollingerBandFill({ chart, chartMeta, lower, series, upper }) {
   return <polygon className="bb-fill-zone" points={polygonPoints} />;
 }
 
-function PivotLabels({ chart, chartMeta, compact = false, lines, series }) {
-  if (!chart || !series || !Array.isArray(lines) || lines.length === 0) return null;
-
-  const paneWidth = getPricePaneWidth(chart);
-  return (
-    <g aria-hidden="true">
-      {lines.map((line) => {
-        const startPoint = line.data?.[0];
-        const endpoint = line.data?.at(-1);
-        if (!startPoint || !endpoint) return null;
-
-        const startX = pointToCoordinate({ time: startPoint.time }, chart, chartMeta);
-        const x = pointToCoordinate({ time: endpoint.time }, chart, chartMeta);
-        const y = series.priceToCoordinate(endpoint.value);
-        if (
-          !Number.isFinite(startX) ||
-          !Number.isFinite(x) ||
-          !Number.isFinite(y) ||
-          !Number.isFinite(paneWidth) ||
-          x < -12 ||
-          startX > paneWidth + 12 ||
-          y < 10
-        ) {
-          return null;
+function createPivotOverlay(chart, series, compact, color) {
+  const overlay = {
+    lines: [],
+    meta: null,
+    draw(target) {
+      target.useMediaCoordinateSpace(({ context, mediaSize: { width, height } }) => {
+        context.font = compact ? "700 9px sans-serif" : "700 11px sans-serif";
+        context.fillStyle = color;
+        for (const { data, label } of overlay.lines) {
+          const left = pointToCoordinate(data[0], chart, overlay.meta);
+          const right = pointToCoordinate(data.at(-1), chart, overlay.meta);
+          const y = series.priceToCoordinate(data[0].value);
+          if (![left, right, y].every(Number.isFinite) || right < 0 || left > width || y < 0 || y > height) continue;
+          const x = Math.min(right + 5, width - 26);
+          context.fillRect(left, Math.round(y), right - left, 1);
+          context.strokeStyle = "#101319";
+          context.lineWidth = 3;
+          context.strokeText(label, x, y - 5);
+          context.fillText(label, x, y - 5);
         }
-        const lineX1 = Math.max(startX, 0);
-        const lineX2 = Math.min(Math.max(x, lineX1), paneWidth);
-        const labelX = Math.min(Math.max(lineX2 + 5, 8), paneWidth - 26);
-
-        return (
-          <g key={line.key}>
-            {lineX2 > lineX1 ? (
-              <line
-                x1={lineX1}
-                x2={lineX2}
-                y1={y}
-                y2={y}
-                stroke={BTC_PIVOT_COLOR}
-                strokeWidth="1.2"
-              />
-            ) : null}
-            <text
-              x={labelX}
-              y={y - 5}
-              fill={BTC_PIVOT_COLOR}
-              fontSize={compact ? "9" : "11"}
-              fontWeight="700"
-              paintOrder="stroke"
-              stroke="#101319"
-              strokeWidth="3"
-            >
-              {line.label}
-            </text>
-          </g>
-        );
-      })}
-    </g>
-  );
+      });
+    },
+    renderer: () => overlay,
+    paneViews: () => [overlay],
+  };
+  return overlay;
 }
 
 
