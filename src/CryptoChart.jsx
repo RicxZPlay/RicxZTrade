@@ -570,6 +570,7 @@ export default function CryptoChart({ symbol, candles, monthlyCandles = [], live
             <DrawingLayer
               key={drawing.id}
               drawing={drawing}
+              onEdit={updated => setDrawings(items => items.map(item => item.id === updated.id ? updated : item))}
               chart={drawingContext.chart}
               series={drawingContext.series}
               chartMeta={chartMeta}
@@ -641,13 +642,14 @@ function formatTimeframeLabel(timeframe) {
   return value.toUpperCase();
 }
 
-function DrawingLayer({ drawing, chart, series, chartMeta, draft, selected }) {
+function DrawingLayer({ drawing, chart, series, chartMeta, draft, selected, onEdit }) {
   const start = toScreenPoint(drawing.start, chart, series, chartMeta);
   const end = toScreenPoint(drawing.end, chart, series, chartMeta);
   if (!start || !end) return null;
 
   if (drawing.type === TOOLS.rectangle) {
-    return <Rectangle start={start} end={end} draft={draft} selected={selected} />;
+    return <Rectangle drawing={drawing} start={start} end={end} draft={draft} selected={selected}
+      onEdit={onEdit} readPoint={event => readChartPoint(event, event.currentTarget.ownerSVGElement, chart, series, chartMeta)} />;
   }
   const color = drawing.type === TOOLS.ruler ? "#6bb4ff" : "#f6c85f";
   const label = drawing.type === TOOLS.ruler ? buildRulerLabel(drawing.start, drawing.end, chartMeta) : null;
