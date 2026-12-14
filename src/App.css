@@ -969,26 +969,6 @@ input:focus,
   grid-row: 1 / 3;
 }
 
-.btc-quad-card:has(> .hourly-history) {
-  grid-template-rows: auto auto minmax(0, 1fr);
-}
-
-.hourly-history {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-  padding: 6px 9px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  color: var(--text-muted);
-  font: 650 12px/1.3 system-ui, sans-serif;
-  font-variant-numeric: tabular-nums;
-}
-.hourly-history strong { color: var(--text-strong); }
-.hourly-history .success { color: var(--success); }
-.hourly-history .danger { color: var(--danger); }
-
 .btc-quad-chart-area {
   position: relative;
   min-height: 0;
