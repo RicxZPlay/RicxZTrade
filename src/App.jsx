@@ -16,6 +16,7 @@ import CryptoChart from "./CryptoChart";
 import BtcQuadView from "./BtcQuadView";
 import {
   buildSocketUrl,
+  scheduleReconnect,
   ALT_CHART_INITIAL_HISTORY_LIMIT,
   ALT_CHART_INTERVALS,
   DEFAULT_ALT_CHART_TIMEFRAME,
@@ -47,6 +48,9 @@ export default function App() {
   const [btcInterval, setBtcInterval] = useState("1h");
   const altChartTimeframe = DEFAULT_ALT_CHART_TIMEFRAME;
   const [chartCandles, setChartCandles] = useState({});
+  const [altReconnect, setAltReconnect] = useState(0);
+  const loadedSymbol = useRef(null);
+  const altFailures = useRef(0);
   const [altMonthlyCandles, setAltMonthlyCandles] = useState([]);
   const [favoriteSymbols, setFavoriteSymbols] = useState(readStoredFavorites);
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
@@ -99,6 +103,7 @@ export default function App() {
 
     try {
       const signals = await scanMarket(filters, controller.signal, setProgress);
+      if (controller.signal.aborted) return;
       setResults(signals);
       setLastScan(Date.now());
       setScanState("success");
@@ -115,8 +120,14 @@ export default function App() {
   }, [filters]);
 
   useEffect(() => {
-    queueMicrotask(runScan);
-    return () => scanAbortRef.current?.abort();
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) runScan();
+    });
+    return () => {
+      cancelled = true;
+      scanAbortRef.current?.abort();
+    };
   }, [runScan]);
 
   useEffect(() => {
@@ -146,8 +157,12 @@ export default function App() {
 
     queueMicrotask(() => {
       if (!controller.signal.aborted) {
-        setChartCandles({});
-        setAltMonthlyCandles([]);
+        if (loadedSymbol.current !== targetSymbol) {
+          loadedSymbol.current = targetSymbol;
+          altFailures.current = 0;
+          setChartCandles({});
+          setAltMonthlyCandles([]);
+        }
         setLiveStatus(Object.fromEntries([altChartTimeframe].map((timeframe) => [timeframe, "loading"])));
         setChartError({});
       }
@@ -181,7 +196,7 @@ export default function App() {
                 if (controller.signal.aborted || chartRequestRef.current !== requestId) return;
                 setChartCandles((current) => ({
                   ...current,
-                  [timeframe]: mergeFetchedCandles(current[timeframe] || [], fullCandles, targetLimit),
+                  [timeframe]: mergeFetchedCandles(fullCandles, current[timeframe] || [], targetLimit),
                 }));
               })
               .catch(() => {
@@ -220,6 +235,7 @@ export default function App() {
             try {
               const payload = JSON.parse(event.data);
               if (controller.signal.aborted || chartRequestRef.current !== requestId || payload?.s !== targetSymbol) return;
+              altFailures.current = 0;
               setChartCandles((current) => ({
                 ...current,
                 [timeframe]: mergeLiveCandle(current[timeframe] || [], payload, targetLimit),
@@ -237,12 +253,14 @@ export default function App() {
           };
           socket.onclose = () => {
             if (!controller.signal.aborted && chartRequestRef.current === requestId) {
+              scheduleReconnect(controller.signal, () => setAltReconnect(value => value + 1), altFailures.current++);
               setLiveStatus((current) => ({ ...current, [timeframe]: "offline" }));
             }
           };
         })
         .catch((loadError) => {
           if (!controller.signal.aborted && chartRequestRef.current === requestId) {
+            scheduleReconnect(controller.signal, () => setAltReconnect(value => value + 1), altFailures.current++);
             setLiveStatus((current) => ({ ...current, [timeframe]: "offline" }));
             setChartError((current) => ({
               ...current,
@@ -257,7 +275,7 @@ export default function App() {
       sockets.forEach((socket) => socket.close());
       pollTimers.forEach((pollTimer) => window.clearInterval(pollTimer));
     };
-  }, [altChartTimeframe, chartMode, chartSymbol]);
+  }, [altChartTimeframe, chartMode, chartSymbol, altReconnect]);
 
   const favoriteSet = useMemo(() => new Set(favoriteSymbols), [favoriteSymbols]);
   const belowResults = useMemo(() => results.filter((item) => item.trendDirection === "bearish"), [results]);
@@ -515,7 +533,7 @@ function ScannerControls({
 
       {progress.total ? (
         <div className="filter-note">
-          Universo CMC: {formatUniverseCount(progress.total, filters.universeSize)} moedas analisadas
+          Universo CMC: {formatUniverseCount(progress.checked, filters.universeSize)} moedas analisadas
         </div>
       ) : null}
 

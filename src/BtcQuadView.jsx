@@ -13,6 +13,7 @@ import {
   BTC_QUAD_VWMA_PERIOD,
   calculateEMA,
   buildSocketUrl,
+  scheduleReconnect,
   fetchCandles,
   formatIndicator,
   formatPrice,
@@ -75,6 +76,8 @@ export default function BtcQuadView({ embedded = false, onClose, onFullscreen, t
   const [monthlyCandles, setMonthlyCandles] = useState(() => []);
   const [errors, setErrors] = useState(() => ({}));
   const [liveBtcPrice, setLiveBtcPrice] = useState(null);
+  const [reconnect, setReconnect] = useState(0);
+  const failures = useRef(0);
   const [activeTool, setActiveTool] = useState(TOOLS.cursor);
   const [clearSignal, setClearSignal] = useState({ id: 0, target: null });
   const [selectedDrawing, setSelectedDrawing] = useState(null);
@@ -94,7 +97,14 @@ export default function BtcQuadView({ embedded = false, onClose, onFullscreen, t
   useEffect(() => {
     const controller = new AbortController();
     const sockets = [];
-    const commitTimers = [];
+    const commitTimers = new Set();
+    let reconnectPending = false;
+    const retry = () => {
+      if (reconnectPending || controller.signal.aborted) return;
+      reconnectPending = true;
+      scheduleReconnect(controller.signal, () => setReconnect(value => value + 1), failures.current++);
+    };
+    let receivedLivePrice = false;
     const configsByInterval = visibleCharts.reduce((groups, config) => {
       const group = groups.get(config.interval) || [];
       group.push(config);
@@ -127,6 +137,7 @@ export default function BtcQuadView({ embedded = false, onClose, onFullscreen, t
           .slice(-maxHistoryLimit);
       };
       const commitCandlesToConfigs = () => {
+        commitTimers.delete(commitTimer);
         commitTimer = null;
         if (controller.signal.aborted || latestSourceCandles.length === 0) return;
         assignCandlesToConfigs(latestSourceCandles);
@@ -134,7 +145,7 @@ export default function BtcQuadView({ embedded = false, onClose, onFullscreen, t
       const scheduleChartCommit = () => {
         if (commitTimer) return;
         commitTimer = window.setTimeout(commitCandlesToConfigs, commitInterval);
-        commitTimers.push(commitTimer);
+        commitTimers.add(commitTimer);
       };
       const assignErrorToConfigs = (message) => {
         setErrors((current) => {
@@ -150,8 +161,8 @@ export default function BtcQuadView({ embedded = false, onClose, onFullscreen, t
         .then((candles) => {
           if (controller.signal.aborted) return;
           latestSourceCandles = candles;
+          if (!receivedLivePrice && candles.length) setLiveBtcPrice(candles.at(-1).close);
           assignCandlesToConfigs(candles);
-          setLiveBtcPrice((current) => candles.at(-1)?.close ?? current);
           assignErrorToConfigs("");
 
           if (initialHistoryLimit < maxHistoryLimit) {
@@ -160,7 +171,6 @@ export default function BtcQuadView({ embedded = false, onClose, onFullscreen, t
                 if (controller.signal.aborted) return;
                 latestSourceCandles = mergeSourceCandles(fullCandles, latestSourceCandles);
                 assignCandlesToConfigs(latestSourceCandles);
-                setLiveBtcPrice((current) => latestSourceCandles.at(-1)?.close ?? current);
               })
               .catch(() => {
                 // The quick chart is already usable; keep it on screen if deep history fails.
@@ -168,6 +178,10 @@ export default function BtcQuadView({ embedded = false, onClose, onFullscreen, t
           }
 
           const socket = new WebSocket(buildSocketUrl(BTC_SYMBOL, interval));
+          socket.onclose = () => {
+            retry();
+            if (!controller.signal.aborted) assignErrorToConfigs("Reconectando...");
+          };
           sockets.push(socket);
           socket.onmessage = (event) => {
             try {
@@ -175,6 +189,9 @@ export default function BtcQuadView({ embedded = false, onClose, onFullscreen, t
               if (controller.signal.aborted || payload?.s !== BTC_SYMBOL) return;
               const liveClose = Number(payload?.k?.c);
               if (Number.isFinite(liveClose)) {
+                receivedLivePrice = true;
+                if (!reconnectPending && sockets.length === configsByInterval.size &&
+                    sockets.every(item => item.readyState === WebSocket.OPEN)) failures.current = 0;
                 setLiveBtcPrice((current) => (current === liveClose ? current : liveClose));
               }
               latestSourceCandles = mergeLiveCandle(
@@ -196,6 +213,7 @@ export default function BtcQuadView({ embedded = false, onClose, onFullscreen, t
         .catch((error) => {
           if (!controller.signal.aborted) {
             assignErrorToConfigs(error?.message || "Nao foi possivel carregar este grafico.");
+            retry();
           }
         });
     });
@@ -205,7 +223,7 @@ export default function BtcQuadView({ embedded = false, onClose, onFullscreen, t
       commitTimers.forEach((timer) => window.clearTimeout(timer));
       sockets.forEach((socket) => socket.close());
     };
-  }, [isCompact, visibleCharts]);
+  }, [isCompact, visibleCharts, reconnect]);
 
   useEffect(() => {
     const controller = new AbortController();

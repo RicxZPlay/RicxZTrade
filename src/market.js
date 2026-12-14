@@ -269,6 +269,7 @@ export async function scanMarket(filters, signal, onProgress) {
   const batchSize = 4;
 
   for (let index = 0; index < universe.length; index += batchSize) {
+    signal?.throwIfAborted();
     const batch = universe.slice(index, index + batchSize);
     const analyzed = await Promise.all(
       batch.map(async (ticker) => {
@@ -280,6 +281,7 @@ export async function scanMarket(filters, signal, onProgress) {
       })
     );
 
+    signal?.throwIfAborted();
     results.push(...analyzed.filter(Boolean));
     onProgress?.({
       checked: Math.min(index + batch.length, universe.length),
@@ -329,6 +331,7 @@ export function mergeLiveCandle(candles, payload, limit = RENKO_HISTORY_LIMIT) {
 
   const current = candles || [];
   const last = current.at(-1);
+  if (last && next.openTime < last.openTime) return current;
   if (last?.openTime === next.openTime) {
     return [...current.slice(0, -1), next];
   }
@@ -724,6 +727,13 @@ export function formatClock(value) {
     hour: "2-digit",
     minute: "2-digit",
   }).format(new Date(value));
+}
+
+export function scheduleReconnect(signal, retry, attempt) {
+  if (signal.aborted) return;
+  const delay = Math.min(60000, 5000 * 2 ** Math.min(attempt, 4));
+  const timer = window.setTimeout(retry, delay);
+  signal.addEventListener("abort", () => window.clearTimeout(timer), { once: true });
 }
 
 export function buildSocketUrl(symbol, interval = RENKO_INTERVAL) {
