@@ -364,9 +364,7 @@ export default function App() {
 
             <div className="table-card above-table secondary-table">
               <div className="table-title">
-                <TrendingUp size={18} />
-                <span>{filteredAboveResults.length} acima da LSMA 1700</span>
-                <div className="btc-chart-actions" aria-label="Timeframes dos graficos">
+                <div className="btc-chart-actions">
                   <button
                     className={chartMode === CHART_MODES.btc ? "btc-chart-button active" : "btc-chart-button"}
                     type="button"
@@ -380,9 +378,13 @@ export default function App() {
                       }
                     }}
                   >
-                    BTC Graf.
+                    Voltar Graf. BTC
                   </button>
                 </div>
+                <span className="above-count">
+                  <TrendingUp size={18} />
+                  {filteredAboveResults.length} acima da LSMA 1700
+                </span>
               </div>
 
               <div className="coin-list secondary-list">

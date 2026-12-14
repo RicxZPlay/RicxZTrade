@@ -566,10 +566,12 @@ input:focus,
 
 .btc-chart-actions {
   display: flex;
+}
+
+.above-count {
+  display: inline-flex;
   align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 5px;
+  gap: 6px;
   margin-left: auto;
 }
 
