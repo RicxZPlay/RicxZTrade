@@ -52,8 +52,8 @@ export default function App() {
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
   const [theme, setTheme] = useState(readStoredTheme);
   const [chartOverlayOpen, setChartOverlayOpen] = useState(false);
-  const [btcQuadOpen, setBtcQuadOpen] = useState(false);
   const isCompactLayout = useMediaQuery("(max-width: 820px)");
+  const [btcQuadOpen, setBtcQuadOpen] = useState(isCompactLayout);
   const [scanState, setScanState] = useState("idle");
   const [progress, setProgress] = useState({ checked: 0, total: 0 });
   const [lastScan, setLastScan] = useState(null);

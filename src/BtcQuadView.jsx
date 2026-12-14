@@ -270,8 +270,9 @@ export default function BtcQuadView({ embedded = false, onClose, onFullscreen, t
               Graficos em tela cheia
             </button>
           ) : (
-            <button className="btc-quad-close" type="button" onClick={onClose} aria-label="Fechar BTC Graf.">
+            <button className="btc-quad-close" type="button" onClick={onClose} aria-label={isCompact ? "Voltar para Altcoins" : "Fechar BTC Graf."}>
               <X size={18} />
+              {isCompact && "Altcoins"}
             </button>
           )}
         </div>
@@ -1871,17 +1872,22 @@ function createRenkoAlertOverlay(series) {
         const offset = 0.0022;
         const levels = [
           { side: "LONG", price: middle * (1 + offset), color: "#087650" },
+          { side: "STOP", price: middle, color: "#1d4ed8" },
           { side: "SHORT", price: middle * (1 - offset), color: "#be3446" },
         ].map(level => ({ ...level, y: series.priceToCoordinate(level.price) }));
         if (levels.some(level => !Number.isFinite(level.y))) return;
 
-        // Keep both labels readable when zooming or panning past a target.
+        // Reserve space above and below STOP for the two targets.
         const gap = 26;
-        const first = Math.max(12, Math.min(levels[0].y, height - gap - 12));
-        const second = Math.max(first + gap, Math.min(levels[1].y, height - 12));
+        const stop = Math.max(12 + gap, Math.min(levels[1].y, height - gap - 12));
+        const centers = [
+          Math.max(12, Math.min(levels[0].y, stop - gap)),
+          stop,
+          Math.max(stop + gap, Math.min(levels[2].y, height - 12)),
+        ];
         ctx.font = "bold 12px sans-serif";
         levels.forEach(({ side, price, color, y }, index) => {
-          const center = index ? second : first;
+          const center = centers[index];
           const arrow = y < 0 ? "\u2191 " : y > height ? "\u2193 " : "";
           const label = arrow + side + " em " + formatPrice(price);
           const w = ctx.measureText(label).width + 16;

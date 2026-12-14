@@ -1690,6 +1690,7 @@ input:focus,
   }
 
   .btc-quad-topbar {
+    position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     min-height: 34px;
@@ -1707,16 +1708,23 @@ input:focus,
     line-height: 1;
   }
 
-  .btc-quad-close {
-    width: 29px;
-    height: 29px;
+  .btc-quad-topbar .btc-quad-close {
+    position: absolute;
+    top: 5px;
+    right: 8px;
+    display: inline-flex;
+    gap: 4px;
+    width: auto;
+    height: 32px;
+    padding: 0 9px;
+    font-weight: 700;
   }
 
   .btc-quad-actions {
     width: 100%;
     min-width: 0;
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr);
     gap: 5px;
   }
 
