@@ -1733,7 +1733,27 @@ input:focus,
   }
 
   .btc-quad-topbar > div:first-child {
+    position: relative;
+    min-height: 32px;
     min-width: 0;
+  }
+
+  .btc-quad-topbar .quote-value,
+  .btc-quad-topbar .btc-quad-close {
+    width: 112px;
+    height: 32px;
+    justify-content: center;
+  }
+
+  .btc-quad-topbar .quote-value {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums;
   }
 
   .symbol-quote {
@@ -1760,8 +1780,6 @@ input:focus,
     justify-self: end;
     display: inline-flex;
     gap: 4px;
-    width: auto;
-    height: 32px;
     padding: 0 9px;
     font-weight: 700;
   }
