@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Clock3,
   Filter,
@@ -129,7 +129,7 @@ export default function App() {
     writeLocalStorage(FAVORITES_STORAGE_KEY, JSON.stringify(favoriteSymbols));
   }, [favoriteSymbols]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     writeLocalStorage(THEME_STORAGE_KEY, theme);
     document.documentElement.dataset.theme = theme;
   }, [theme]);

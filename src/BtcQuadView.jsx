@@ -592,7 +592,7 @@ const BtcQuadChart = memo(function BtcQuadChart({
       title: "",
     }) : null;
     const extraLsmaLines = extraLsmas.map((lineConfig) => chart.addSeries(LineSeries, {
-      color: lineConfig.color || BTC_EXTRA_LSMA_COLOR,
+      color: lineConfig.color === BTC_LSMA_COLOR ? palette.lsma : lineConfig.color || BTC_EXTRA_LSMA_COLOR,
       lineWidth: 2,
       priceLineVisible: false,
       lastValueVisible: !isCompact,
@@ -2449,6 +2449,7 @@ function getPalette(theme) {
   if (theme === "light") {
     return {
       background: "#f1f4f0",
+      lsma: "#475569",
       text: "#617086",
       grid: "rgba(24, 35, 54, 0.08)",
       border: "rgba(24, 35, 54, 0.14)",
@@ -2462,6 +2463,7 @@ function getPalette(theme) {
 
   return {
     background: "#101319",
+    lsma: BTC_LSMA_COLOR,
     text: "#a8b3c7",
     grid: "rgba(255, 255, 255, 0.055)",
     border: "rgba(255, 255, 255, 0.12)",
