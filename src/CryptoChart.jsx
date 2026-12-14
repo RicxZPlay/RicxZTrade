@@ -38,6 +38,7 @@ const CHART_MODES = {
 };
 const CHART_TIME_ZONE = "America/Sao_Paulo";
 const CHART_LOCALE = "pt-BR";
+import HourlyHistory from "./HourlyHistory";
 const ALT_PIVOT_COLOR = "#f59e0b";
 const ALT_PIVOT_LEVELS = [
   { key: "p", label: "P" },
@@ -512,6 +513,7 @@ export default function CryptoChart({ symbol, candles, monthlyCandles = [], live
         </div>
       </div>
 
+      {isAltChart && timeframe === "1h" && <HourlyHistory candles={candles} />}
       <div className="chart-metrics">
         {isAltChart ? (
           <>

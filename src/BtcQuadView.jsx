@@ -22,6 +22,7 @@ import {
   toChartRenko,
 } from "./market";
 
+import HourlyHistory from "./HourlyHistory";
 const BTC_SYMBOL = "BTCUSDT";
 const QUAD_DRAWINGS_STORAGE_KEY = "ricxz.btcQuadDrawings.v1";
 const BTC_BB_PERIOD = 600;
@@ -85,6 +86,7 @@ export default function BtcQuadView({ embedded = false, onClose, onFullscreen, t
   const visibleCharts = useMemo(() => [
     interval === "15m" ? candleChart : {
       ...candleChart, interval, id: `btc-candle-${interval}`,
+      historyLimit: interval === "1h" ? 21321 : candleChart.historyLimit,
       title: `BTC ${interval}`, fallbackSeconds: BTC_INTERVALS[interval],
     },
     renkoChart,
@@ -1182,6 +1184,7 @@ const BtcQuadChart = memo(function BtcQuadChart({
           <span>{legends.join(" / ")}</span>
         </div>
       </div>
+      {config.interval === "1h" && config.type === "candles" && <HourlyHistory candles={renderCandles} />}
       <div className="btc-quad-chart-area">
         <div className="btc-quad-canvas" ref={containerRef} />
         <div className="btc-price-scale-hint" aria-hidden="true">
