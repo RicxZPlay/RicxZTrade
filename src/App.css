@@ -791,6 +791,7 @@ input:focus,
 }
 
 .drawing-overlay.active {
+  touch-action: none;
   pointer-events: auto;
   cursor: crosshair;
 }

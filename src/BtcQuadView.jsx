@@ -6,7 +6,9 @@ import {
   LineStyle,
   LineSeries,
 } from "lightweight-charts";
-import { ArrowDown, ArrowUp, Maximize2, MousePointer2, Ruler, Slash, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Maximize2, MousePointer2, Ruler, Slash, SquareDashed, Trash2, X } from "lucide-react";
+import Rectangle from "./Rectangle";
+import { borderDistance, rectangleEvents } from "./rectangleTool";
 import {
   BTC_QUAD_CHARTS,
   BTC_QUAD_EMA_PERIOD,
@@ -69,6 +71,7 @@ const TOOLS = {
   cursor: "cursor",
   trend: "trend",
   ruler: "ruler",
+  rectangle: "rectangle",
 };
 
 export default function BtcQuadView({ embedded = false, onClose, onFullscreen, theme, interval, onInterval }) {
@@ -263,6 +266,15 @@ export default function BtcQuadView({ embedded = false, onClose, onFullscreen, t
               onClick={() => setActiveTool(TOOLS.trend)}
             >
               <Slash size={15} />
+            </ToolButton>
+            <ToolButton
+              label="Retângulo"
+              active={activeTool === TOOLS.rectangle}
+              onClick={() => {
+                setActiveTool(TOOLS.rectangle);
+              }}
+            >
+              <SquareDashed size={15} />
             </ToolButton>
             <ToolButton
               label="Regua"
@@ -943,9 +955,7 @@ const BtcQuadChart = memo(function BtcQuadChart({
   }, [clearSignal, config.id]);
 
   useEffect(() => {
-    if (activeTool === TOOLS.cursor) {
-      queueMicrotask(() => setDraftDrawing(null));
-    }
+    queueMicrotask(() => setDraftDrawing(null));
   }, [activeTool]);
 
   useEffect(() => {
@@ -1192,7 +1202,11 @@ const BtcQuadChart = memo(function BtcQuadChart({
           ref={overlayRef}
           className={activeTool === TOOLS.cursor ? "drawing-overlay idle" : "drawing-overlay active"}
           style={pricePaneHeight ? { height: `${pricePaneHeight}px` } : undefined}
-          onClick={handleToolClick}
+          onClick={activeTool === TOOLS.rectangle ? undefined : handleToolClick}
+          onPointerDown={activeTool === TOOLS.rectangle ? event =>
+            rectangleEvents(draftDrawing, handleToolClick).onPointerDown(event) : undefined}
+          onPointerUp={activeTool === TOOLS.rectangle ? event =>
+            rectangleEvents(draftDrawing, handleToolClick).onPointerUp(event) : undefined}
           onPointerMove={handleToolPointerMove}
           onPointerCancel={() => setDraftDrawing(null)}
         >
@@ -2106,6 +2120,9 @@ function DrawingLayer({ drawing, chart, series, chartMeta, draft, selected }) {
   const end = toScreenPoint(drawing.end, chart, series, chartMeta);
   if (!start || !end) return null;
 
+  if (drawing.type === TOOLS.rectangle) {
+    return <Rectangle start={start} end={end} draft={draft} selected={selected} />;
+  }
   const color = drawing.type === TOOLS.ruler ? "#6bb4ff" : "#f6c85f";
   const label = drawing.type === TOOLS.ruler ? buildRulerLabel(drawing.start, drawing.end, chartMeta) : null;
   const midX = (start.x + end.x) / 2;
@@ -2216,7 +2233,9 @@ function findNearestDrawing(point, drawings, chart, series, chartMeta) {
     const end = toScreenPoint(drawing.end, chart, series, chartMeta);
     if (!start || !end) continue;
 
-    const distance = getDistanceToSegment(point, start, end);
+    const distance = drawing.type === TOOLS.rectangle
+      ? borderDistance(point, start, end)
+      : getDistanceToSegment(point, start, end);
     if (distance < nearestDistance) {
       nearestDistance = distance;
       nearest = drawing;
@@ -2398,7 +2417,7 @@ function writeStoredQuadDrawings(chartId, drawings) {
 function isValidDrawing(drawing) {
   return (
     drawing &&
-    (drawing.type === TOOLS.trend || drawing.type === TOOLS.ruler) &&
+    (drawing.type === TOOLS.trend || drawing.type === TOOLS.ruler || drawing.type === TOOLS.rectangle) &&
     isValidDrawingPoint(drawing.start) &&
     isValidDrawingPoint(drawing.end)
   );

@@ -5,7 +5,9 @@ import {
   createChart,
   LineSeries,
 } from "lightweight-charts";
-import { MousePointer2, Ruler, Slash, Trash2 } from "lucide-react";
+import { MousePointer2, Ruler, Slash, SquareDashed, Trash2 } from "lucide-react";
+import Rectangle from "./Rectangle";
+import { borderDistance, rectangleEvents } from "./rectangleTool";
 import {
   formatIndicator,
   formatPercent,
@@ -30,6 +32,7 @@ const TOOLS = {
   cursor: "cursor",
   trend: "trend",
   ruler: "ruler",
+  rectangle: "rectangle",
 };
 const DRAWINGS_STORAGE_KEY = "ricxz.chartDrawings.v1";
 const CHART_MODES = {
@@ -50,7 +53,7 @@ const ALT_PIVOT_LEVELS = [
   { key: "s3", label: "S3" },
   { key: "s4", label: "S4" },
 ];
-const ALT_PIVOT_PERIODS_BACK = 2;
+const ALT_PIVOT_PERIODS_BACK = 4;
 
 export default function CryptoChart({ symbol, candles, monthlyCandles = [], liveStatus, error, theme, mode = CHART_MODES.btc, timeframe = DEFAULT_BTC_RENKO_TIMEFRAME }) {
   const storageSymbol = `${symbol || "default"}:${mode}:${timeframe}`;
@@ -488,6 +491,16 @@ export default function CryptoChart({ symbol, candles, monthlyCandles = [], live
               <Slash size={15} />
             </ToolButton>
             <ToolButton
+              label="Retângulo"
+              active={activeTool === TOOLS.rectangle}
+              onClick={() => {
+                setActiveTool(TOOLS.rectangle);
+                setDraftDrawing(null);
+              }}
+            >
+              <SquareDashed size={15} />
+            </ToolButton>
+            <ToolButton
               label="Regua"
               active={activeTool === TOOLS.ruler}
               onClick={() => {
@@ -536,7 +549,11 @@ export default function CryptoChart({ symbol, candles, monthlyCandles = [], live
           ref={overlayRef}
           className={overlayMode}
           style={pricePaneHeight ? { height: `${pricePaneHeight}px` } : undefined}
-          onClick={handleToolClick}
+          onClick={activeTool === TOOLS.rectangle ? undefined : handleToolClick}
+          onPointerDown={activeTool === TOOLS.rectangle ? event =>
+            rectangleEvents(draftDrawing, handleToolClick).onPointerDown(event) : undefined}
+          onPointerUp={activeTool === TOOLS.rectangle ? event =>
+            rectangleEvents(draftDrawing, handleToolClick).onPointerUp(event) : undefined}
           onPointerMove={handleToolPointerMove}
           onPointerCancel={() => setDraftDrawing(null)}
         >
@@ -629,6 +646,9 @@ function DrawingLayer({ drawing, chart, series, chartMeta, draft, selected }) {
   const end = toScreenPoint(drawing.end, chart, series, chartMeta);
   if (!start || !end) return null;
 
+  if (drawing.type === TOOLS.rectangle) {
+    return <Rectangle start={start} end={end} draft={draft} selected={selected} />;
+  }
   const color = drawing.type === TOOLS.ruler ? "#6bb4ff" : "#f6c85f";
   const label = drawing.type === TOOLS.ruler ? buildRulerLabel(drawing.start, drawing.end, chartMeta) : null;
   const midX = (start.x + end.x) / 2;
@@ -728,7 +748,9 @@ function findNearestDrawing(point, drawings, chart, series, chartMeta) {
     const end = toScreenPoint(drawing.end, chart, series, chartMeta);
     if (!start || !end) continue;
 
-    const distance = getDistanceToSegment(point, start, end);
+    const distance = drawing.type === TOOLS.rectangle
+      ? borderDistance(point, start, end)
+      : getDistanceToSegment(point, start, end);
     if (distance < nearestDistance) {
       nearestDistance = distance;
       nearest = drawing;
@@ -1176,7 +1198,7 @@ function writeStoredDrawings(symbol, drawings) {
 function isValidDrawing(drawing) {
   return (
     drawing &&
-    (drawing.type === TOOLS.trend || drawing.type === TOOLS.ruler) &&
+    (drawing.type === TOOLS.trend || drawing.type === TOOLS.ruler || drawing.type === TOOLS.rectangle) &&
     isValidDrawingPoint(drawing.start) &&
     isValidDrawingPoint(drawing.end)
   );
