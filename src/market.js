@@ -66,13 +66,10 @@ export const BTC_QUAD_CHARTS = [
 export const DEFAULT_BTC_RENKO_TIMEFRAME = "15m";
 export const RENKO_INTERVAL = BTC_RENKO_INTERVALS[DEFAULT_BTC_RENKO_TIMEFRAME].interval;
 export const RENKO_HISTORY_LIMIT = BTC_RENKO_INTERVALS[DEFAULT_BTC_RENKO_TIMEFRAME].historyLimit;
-export const ALT_INTERVAL = "5m";
-export const ALT_HISTORY_LIMIT = 4200;
+export const ALT_INTERVAL = "1h";
 export const ALT_CHART_INITIAL_HISTORY_LIMIT = 4200;
 export const ALT_CHART_INTERVALS = {
   "1h": { interval: "1h", historyLimit: 12000, fallbackSeconds: 3600 },
-  "5m": { interval: "5m", historyLimit: 12000, fallbackSeconds: 300 },
-  "1m": { interval: "1m", historyLimit: 12000, fallbackSeconds: 60 },
 };
 export const ALT_CHART_VISIBLE_CANDLES = 12000;
 export const DEFAULT_ALT_CHART_TIMEFRAME = "1h";
@@ -84,15 +81,12 @@ export const ALT_CHART_TERTIARY_BB_PERIOD = 4000;
 export const ALT_CHART_TERTIARY_BB_MULTIPLIER = 3;
 export const ALT_MA_PERIOD = 800;
 export const ALT_FAST_LSMA_PERIOD = 1700;
+export const ALT_HISTORY_LIMIT = ALT_FAST_LSMA_PERIOD;
 export const ALT_LSMA_PERIOD = 3800;
 export const ALT_SLOW_EMA = 450;
 export const ALT_VWMA_PERIOD = 190;
 export const ALT_LRC_PERIOD = 200;
-export const ADX_PERIOD = 14;
-export const RELATIVE_LOOKBACK = 96;
-const ALT_PIVOT_PROXIMITY_PERCENT = 1;
 const SCANNER_CANDLE_CACHE = new Map();
-const SCANNER_MONTHLY_CANDLE_CACHE = new Map();
 
 function toQuery(params = {}) {
   const query = new URLSearchParams();
@@ -271,8 +265,6 @@ export async function fetchCandles(symbol, limit = RENKO_HISTORY_LIMIT, signal, 
 export async function scanMarket(filters, signal, onProgress) {
   const universe = (await loadTradableUniverse(filters, signal)).filter((ticker) => ticker.symbol !== "BTCUSDT");
   pruneScannerCandleCache(new Set(universe.map((ticker) => ticker.symbol)));
-  const btcCandles = await fetchCandles("BTCUSDT", RELATIVE_LOOKBACK + 2, signal, ALT_INTERVAL);
-  const btcCloses = btcCandles.map((candle) => candle.close);
   const results = [];
   const batchSize = 4;
 
@@ -281,7 +273,7 @@ export async function scanMarket(filters, signal, onProgress) {
     const analyzed = await Promise.all(
       batch.map(async (ticker) => {
         try {
-          return await buildSignal(ticker, btcCloses, signal);
+          return await buildSignal(ticker, signal);
         } catch {
           return null;
         }
@@ -295,60 +287,25 @@ export async function scanMarket(filters, signal, onProgress) {
     });
   }
 
-  return results.filter((item) => item.trendDirection !== "neutral").sort(sortAltSignals);
+  return results.sort(sortAltSignals);
 }
 
-export async function buildSignal(ticker, btcCloses, signal) {
+export async function buildSignal(ticker, signal) {
   if (ticker?.unsupported) {
     return null;
   }
 
   const candles = await fetchScannerCandles(ticker.symbol, signal);
-  const closes = candles.map((candle) => candle.close);
-  const ma800 = toChartSma(candles, ALT_MA_PERIOD).at(-1)?.value;
+  const price = candles.at(-1)?.close;
   const lsma1700 = toChartLsma(candles, ALT_FAST_LSMA_PERIOD).at(-1)?.value;
-  const adxSeries = calculateADX(candles, ADX_PERIOD);
-  const price = closes.at(-1);
-  const adx = adxSeries.at(-1);
-
-  if (![price, ma800, lsma1700].every(Number.isFinite)) {
-    return null;
-  }
-
-  const averages = [ma800, lsma1700];
-  const aboveAnyAverage = averages.some((averageValue) => price > averageValue);
-  const belowAnyAverage = averages.some((averageValue) => price < averageValue);
-  let trendDirection = "neutral";
-  if (aboveAnyAverage && !belowAnyAverage) trendDirection = "bullish";
-  else if (belowAnyAverage && !aboveAnyAverage) trendDirection = "bearish";
-  else if (aboveAnyAverage && belowAnyAverage) trendDirection = price >= average(averages) ? "bullish" : "bearish";
-  const referenceAverage = averages
-    .map((averageValue) => ({ value: averageValue, distance: Math.abs(price - averageValue) }))
-    .sort((a, b) => a.distance - b.distance)[0]?.value;
-  const priceDistancePercent = ((price - referenceAverage) / referenceAverage) * 100;
-  const relativeToBtcPercent = calculateRelativePerformance(closes, btcCloses, RELATIVE_LOOKBACK);
-  const isFlatMarket = isStableLikeMarket(candles);
-  const trend = getAltTrendLabel({ aboveAnyAverage, belowAnyAverage });
-  const monthlyPivot = await fetchLatestMonthlyWoodiePivot(ticker.symbol, signal).catch(() => calculateLatestMonthlyWoodiePivot(candles));
-  const pivotAlert = getAltPivotAlert(price, monthlyPivot);
+  if (![price, lsma1700].every(Number.isFinite) || price === lsma1700) return null;
 
   return {
     ...ticker,
     price,
-    ma800,
     lsma1700,
-    priceDistancePercent,
-    adx,
-    relativeToBtcPercent,
-    relativeLabel: relativeToBtcPercent >= 0 ? "mais forte que BTC" : "mais fraca que BTC",
-    trendDirection,
-    aboveAnyAverage,
-    belowAnyAverage,
-    trend,
-    pivotAlert,
-    monthlyPivot,
-    isFlatMarket,
-    candlesLoaded: candles.length,
+    trendDirection: price > lsma1700 ? "bullish" : "bearish",
+    priceDistancePercent: lsma1700 ? ((price - lsma1700) / Math.abs(lsma1700)) * 100 : 0,
     lastCandleTime: candles.at(-1)?.openTime,
   };
 }
@@ -390,51 +347,6 @@ export function calculateEMA(values, period) {
   for (let index = period; index < values.length; index += 1) {
     previous = (values[index] - previous) * multiplier + previous;
     result[index] = previous;
-  }
-
-  return result;
-}
-
-export function calculateADX(candles, period = ADX_PERIOD) {
-  if (!Array.isArray(candles) || candles.length <= period * 2) return [];
-
-  const trueRanges = [];
-  const plusDm = [];
-  const minusDm = [];
-
-  for (let index = 1; index < candles.length; index += 1) {
-    const current = candles[index];
-    const previous = candles[index - 1];
-    const upMove = current.high - previous.high;
-    const downMove = previous.low - current.low;
-
-    trueRanges.push(Math.max(
-      current.high - current.low,
-      Math.abs(current.high - previous.close),
-      Math.abs(current.low - previous.close)
-    ));
-    plusDm.push(upMove > downMove && upMove > 0 ? upMove : 0);
-    minusDm.push(downMove > upMove && downMove > 0 ? downMove : 0);
-  }
-
-  const result = Array(candles.length).fill(null);
-  const dxValues = [];
-
-  for (let index = period - 1; index < trueRanges.length; index += 1) {
-    const tr = average(trueRanges.slice(index - period + 1, index + 1));
-    if (!tr) {
-      dxValues.push(null);
-      continue;
-    }
-
-    const plusDi = 100 * (average(plusDm.slice(index - period + 1, index + 1)) / tr);
-    const minusDi = 100 * (average(minusDm.slice(index - period + 1, index + 1)) / tr);
-    const dx = plusDi + minusDi ? (Math.abs(plusDi - minusDi) / (plusDi + minusDi)) * 100 : 0;
-    dxValues.push(dx);
-
-    if (dxValues.length >= period) {
-      result[index + 1] = average(dxValues.slice(-period).filter(Number.isFinite));
-    }
   }
 
   return result;
@@ -896,90 +808,6 @@ function toChartBandLine(bricks, bands, key) {
     .filter(Boolean);
 }
 
-function getAltTrendLabel(direction) {
-  if (direction?.aboveAnyAverage && direction?.belowAnyAverage) return "entre MA 800 e LSMA 1700";
-  if (direction?.belowAnyAverage) return "abaixo de MA/LSMA";
-  if (direction?.aboveAnyAverage) return "acima de MA/LSMA";
-  return "fora das zonas";
-}
-
-function getAltPivotAlert(price, monthlyPivot) {
-  if (!Number.isFinite(price) || !monthlyPivot) return null;
-
-  const levels = [
-    { label: "P", level: monthlyPivot.p },
-    { label: "S1", level: monthlyPivot.s1 },
-    { label: "S2", level: monthlyPivot.s2 },
-    { label: "S3", level: monthlyPivot.s3 },
-    { label: "S4", level: monthlyPivot.s4 },
-    { label: "R1", level: monthlyPivot.r1 },
-    { label: "R2", level: monthlyPivot.r2 },
-    { label: "R3", level: monthlyPivot.r3 },
-    { label: "R4", level: monthlyPivot.r4 },
-  ].filter((item) => Number.isFinite(item.level) && item.level > 0);
-
-  const nearest = levels
-    .map((support) => {
-      const distancePercent = ((price - support.level) / support.level) * 100;
-      return { ...support, distance: Math.abs(distancePercent) };
-    })
-    .sort((a, b) => a.distance - b.distance);
-
-  if (nearest[0]?.distance <= ALT_PIVOT_PROXIMITY_PERCENT) {
-    return nearest[0].label === "P" ? "proximo P" : `proximo a ${nearest[0].label}`;
-  }
-
-  if (Number.isFinite(monthlyPivot.s4) && price < monthlyPivot.s4) return "abaixo de S4";
-  if (Number.isFinite(monthlyPivot.s3) && price < monthlyPivot.s3) return "abaixo de S3";
-  if (Number.isFinite(monthlyPivot.s2) && price < monthlyPivot.s2) return "abaixo de S2";
-  if (Number.isFinite(monthlyPivot.s1) && price < monthlyPivot.s1) return "abaixo de S1";
-  if (Number.isFinite(monthlyPivot.r4) && price > monthlyPivot.r4) return "acima de R4";
-  if (Number.isFinite(monthlyPivot.r3) && price > monthlyPivot.r3) return "acima de R3";
-  if (Number.isFinite(monthlyPivot.r2) && price > monthlyPivot.r2) return "acima de R2";
-  if (Number.isFinite(monthlyPivot.r1) && price > monthlyPivot.r1) return "acima de R1";
-  if (nearest[0]) {
-    return nearest[0].label === "P" ? "proximo P" : `proximo a ${nearest[0].label}`;
-  }
-  return null;
-}
-
-function calculateLatestMonthlyWoodiePivot(candles) {
-  if (!Array.isArray(candles) || candles.length < 2) return null;
-
-  const monthsByKey = new Map();
-  candles.forEach((candle) => {
-    if (![candle?.openTime, candle?.open, candle?.high, candle?.low].every(Number.isFinite)) return;
-    const date = new Date(candle.openTime);
-    const key = `${date.getUTCFullYear()}-${date.getUTCMonth()}`;
-    const month = monthsByKey.get(key) || { candles: [] };
-    month.candles.push(candle);
-    monthsByKey.set(key, month);
-  });
-
-  const months = [...monthsByKey.values()].filter((month) => month.candles.length > 0);
-  if (months.length < 2) return null;
-
-  const current = months.at(-1);
-  const previous = months.at(-2);
-  const previousHigh = Math.max(...previous.candles.map((candle) => candle.high));
-  const previousLow = Math.min(...previous.candles.map((candle) => candle.low));
-  const currentOpen = current.candles[0]?.open;
-  if (![previousHigh, previousLow, currentOpen].every(Number.isFinite)) return null;
-
-  const pivot = (previousHigh + previousLow + 2 * currentOpen) / 4;
-  return {
-    p: pivot,
-    r1: 2 * pivot - previousLow,
-    r2: pivot + previousHigh - previousLow,
-    r3: previousHigh + 2 * (pivot - previousLow),
-    r4: previousHigh + 3 * (pivot - previousLow),
-    s1: 2 * pivot - previousHigh,
-    s2: pivot - previousHigh + previousLow,
-    s3: previousLow - 2 * (previousHigh - pivot),
-    s4: previousLow - 3 * (previousHigh - pivot),
-  };
-}
-
 export function usesPollingMarketData(symbol) {
   return symbol === HYPE_SYMBOL;
 }
@@ -1072,7 +900,7 @@ async function fetchScannerCandles(symbol, signal) {
   const missingCandles = Number.isFinite(lastCachedTime)
     ? Math.ceil((Date.now() - lastCachedTime) / (INTERVAL_SECONDS[ALT_INTERVAL] * 1000)) + 2
     : ALT_HISTORY_LIMIT;
-  const requestLimit = cached?.length >= ALT_MA_PERIOD && missingCandles <= 1000
+  const requestLimit = cached?.length >= ALT_HISTORY_LIMIT && missingCandles <= 1000
     ? Math.max(2, missingCandles)
     : ALT_HISTORY_LIMIT;
   const fetched = await fetchCandles(symbol, requestLimit, signal, ALT_INTERVAL);
@@ -1096,46 +924,6 @@ function pruneScannerCandleCache(activeSymbols) {
   SCANNER_CANDLE_CACHE.forEach((_, symbol) => {
     if (!activeSymbols.has(symbol)) SCANNER_CANDLE_CACHE.delete(symbol);
   });
-  SCANNER_MONTHLY_CANDLE_CACHE.forEach((_, symbol) => {
-    if (!activeSymbols.has(symbol)) SCANNER_MONTHLY_CANDLE_CACHE.delete(symbol);
-  });
-}
-
-async function fetchLatestMonthlyWoodiePivot(symbol, signal) {
-  const candles = await fetchScannerMonthlyCandles(symbol, signal);
-  return calculateLatestMonthlyWoodiePivot(candles);
-}
-
-async function fetchScannerMonthlyCandles(symbol, signal) {
-  const currentMonthKey = getCurrentUtcMonthKey();
-  const cached = SCANNER_MONTHLY_CANDLE_CACHE.get(symbol);
-  if (cached?.monthKey === currentMonthKey && Array.isArray(cached.candles) && cached.candles.length >= 2) {
-    return cached.candles;
-  }
-
-  const candles = await fetchCandles(symbol, 8, signal, "1M");
-  SCANNER_MONTHLY_CANDLE_CACHE.set(symbol, { monthKey: currentMonthKey, candles });
-  return candles;
-}
-
-function getCurrentUtcMonthKey() {
-  const date = new Date();
-  return `${date.getUTCFullYear()}-${date.getUTCMonth()}`;
-}
-
-function calculateRelativePerformance(closes, btcCloses, lookback) {
-  if (!Array.isArray(closes) || !Array.isArray(btcCloses) || closes.length <= lookback || btcCloses.length <= lookback) return null;
-
-  const altNow = closes.at(-1);
-  const altPast = closes.at(-1 - lookback);
-  const btcNow = btcCloses.at(-1);
-  const btcPast = btcCloses.at(-1 - lookback);
-
-  if (!altPast || !btcPast) return null;
-
-  const altChange = (altNow - altPast) / altPast;
-  const btcChange = (btcNow - btcPast) / btcPast;
-  return (altChange - btcChange) * 100;
 }
 
 function sortAltSignals(a, b) {
@@ -1171,19 +959,4 @@ function calculateSMA(values, period) {
   }
 
   return result;
-}
-
-function isStableLikeMarket(candles) {
-  const recent = candles.slice(-240);
-  if (recent.length < 120) return false;
-
-  const closes = recent.map((candle) => candle.close);
-  const min = Math.min(...closes);
-  const max = Math.max(...closes);
-  const last = closes.at(-1);
-  if (!Number.isFinite(last) || last <= 0) return false;
-
-  const rangePercent = ((max - min) / last) * 100;
-  const closeToOneDollar = last > 0.985 && last < 1.015;
-  return closeToOneDollar && rangePercent < 2.5;
 }

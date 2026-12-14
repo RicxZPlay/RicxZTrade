@@ -12,6 +12,7 @@ import {
   formatPrice,
   ALT_CHART_INTERVALS,
   ALT_CHART_VISIBLE_CANDLES,
+  ALT_MA_PERIOD,
   ALT_FAST_LSMA_PERIOD,
   ALT_LSMA_PERIOD,
   BTC_RENKO_INTERVALS,
@@ -49,7 +50,7 @@ const ALT_PIVOT_LEVELS = [
   { key: "s3", label: "S3" },
   { key: "s4", label: "S4" },
 ];
-const ALT_PIVOT_PERIODS_BACK = 3;
+const ALT_PIVOT_PERIODS_BACK = 2;
 
 export default function CryptoChart({ symbol, candles, monthlyCandles = [], liveStatus, error, theme, mode = CHART_MODES.btc, timeframe = DEFAULT_BTC_RENKO_TIMEFRAME }) {
   const storageSymbol = `${symbol || "default"}:${mode}:${timeframe}`;
@@ -60,6 +61,7 @@ export default function CryptoChart({ symbol, candles, monthlyCandles = [], live
   const upperBandSeriesRef = useRef(null);
   const middleBandSeriesRef = useRef(null);
   const lowerBandSeriesRef = useRef(null);
+  const altMaSeriesRef = useRef(null);
   const altFastLsmaSeriesRef = useRef(null);
   const altLsmaSeriesRef = useRef(null);
   const lastCenteredSymbolRef = useRef("");
@@ -90,6 +92,10 @@ export default function CryptoChart({ symbol, candles, monthlyCandles = [], live
   const chartMeta = useMemo(
     () => buildChartMeta(chartData, isAltChart ? altTimeframeConfig.fallbackSeconds : btcTimeframeConfig.fallbackSeconds, isAltChart),
     [altTimeframeConfig.fallbackSeconds, btcTimeframeConfig.fallbackSeconds, chartData, isAltChart]
+  );
+  const altMa = useMemo(
+    () => isAltChart ? clipLineToChartData(toChartSma(candles, ALT_MA_PERIOD), chartData) : [],
+    [candles, chartData, isAltChart]
   );
   const altFastLsma = useMemo(
     () => isAltChart ? clipLineToChartData(toChartLsma(candles, ALT_FAST_LSMA_PERIOD), chartData) : [],
@@ -200,6 +206,12 @@ export default function CryptoChart({ symbol, candles, monthlyCandles = [], live
       title: isAltChart ? (isCompact ? "" : "BB 2000 Inf") : "BB Inferior",
     });
 
+    altMaSeriesRef.current = isAltChart ? chart.addSeries(LineSeries, {
+      color: "#22c55e",
+      lineWidth: 2,
+      priceLineVisible: false,
+      title: isCompact ? "" : "MA 800",
+    }) : null;
     const altFastLsmaSeries = chart.addSeries(LineSeries, {
       color: chartPalette.altFastLsma,
       lineWidth: 2,
@@ -321,6 +333,7 @@ export default function CryptoChart({ symbol, candles, monthlyCandles = [], live
       upperBandSeriesRef.current = null;
       middleBandSeriesRef.current = null;
       lowerBandSeriesRef.current = null;
+      altMaSeriesRef.current = null;
       altFastLsmaSeriesRef.current = null;
       altLsmaSeriesRef.current = null;
     };
@@ -347,6 +360,7 @@ export default function CryptoChart({ symbol, candles, monthlyCandles = [], live
     upperBandSeriesRef.current.setData(isAltChart ? [] : bands.upper);
     middleBandSeriesRef.current.setData(isAltChart ? [] : bands.middle);
     lowerBandSeriesRef.current.setData(isAltChart ? [] : bands.lower);
+    altMaSeriesRef.current?.setData(altMa);
     altFastLsmaSeriesRef.current?.setData(isAltChart ? altFastLsma : []);
     altLsmaSeriesRef.current?.setData(isAltChart ? altLsma : []);
     setPricePaneHeight(getPricePaneHeight(chartRef.current));
@@ -355,7 +369,7 @@ export default function CryptoChart({ symbol, candles, monthlyCandles = [], live
       showRecentCandles(chartRef.current, isAltChart ? 220 : 180, chartData.length);
       lastCenteredSymbolRef.current = symbol;
     }
-  }, [altFastLsma, altLsma, btcBoxSize, candles, chartData, isAltChart, symbol]);
+  }, [altMa, altFastLsma, altLsma, btcBoxSize, candles, chartData, isAltChart, symbol]);
 
   useEffect(() => {
     writeStoredDrawings(storageSymbol, drawings);
@@ -1099,8 +1113,8 @@ function getChartPalette(theme) {
     altSecondaryBand: "#38bdf8",
     altSecondaryMiddle: "#ffffff",
     altTertiaryBand: "#7c3aed",
-    altFastLsma: "#a78bfa",
-    altSlowLsma: "#f8fafc",
+    altFastLsma: "#f8fafc",
+    altSlowLsma: "#38bdf8",
   };
 }
 

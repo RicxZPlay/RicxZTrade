@@ -522,7 +522,7 @@ input:focus,
   min-width: 0;
   min-height: 0;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 8px;
 }
 
@@ -1371,58 +1371,21 @@ input:focus,
   }
 }
 
-@media (max-width: 1180px) {
-  .app-shell {
-    height: auto;
-    min-height: 100svh;
-    overflow: auto;
-  }
-
-  .workspace {
-    grid-template-columns: 1fr;
-  }
-
-  .scanner-panel {
-    max-height: none;
-  }
-
-  .coin-list {
-    max-height: 360px;
-  }
-
-  .selected-strip {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .selected-strip.with-timeframe {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .chart-canvas {
-    height: 520px;
-    min-height: 520px;
-  }
-}
-
 @media (max-width: 820px) {
   .app-shell {
     height: 100dvh;
     min-height: 100dvh;
     overflow-y: auto;
     overscroll-behavior-y: contain;
-    scroll-snap-type: y mandatory;
     padding: 6px;
     gap: 8px;
   }
 
   .mobile-scanner-screen {
     display: flex;
-    flex: 0 0 calc(100dvh - 12px);
+    flex: none;
     flex-direction: column;
     gap: 8px;
-    min-height: calc(100dvh - 12px);
-    scroll-snap-align: start;
-    scroll-snap-stop: always;
   }
 
   .mobile-controls-slot {
@@ -1500,15 +1463,13 @@ input:focus,
   }
 
   .workspace {
-    flex: 0 0 calc(100dvh - 12px);
-    min-height: calc(100dvh - 12px);
+    flex: 1;
+    min-height: 300px;
     display: block;
-    scroll-snap-align: start;
-    scroll-snap-stop: always;
   }
 
   .scanner-panel {
-    height: calc(100dvh - 12px);
+    height: 100%;
     overflow: hidden;
   }
 
@@ -1596,7 +1557,7 @@ input:focus,
     inset: 0;
     z-index: 30;
     display: grid;
-    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
     gap: 6px;
     width: 100%;
     height: 100dvh;
@@ -1671,7 +1632,7 @@ input:focus,
 
   .detail-panel.mobile-chart-open .alt-chart-grid {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
     gap: 6px;
   }
 
@@ -1993,12 +1954,6 @@ input:focus,
   .app-shell {
     padding: 5px;
     gap: 6px;
-  }
-
-  .mobile-scanner-screen,
-  .workspace {
-    flex-basis: calc(100dvh - 10px);
-    min-height: calc(100dvh - 10px);
   }
 
   .mobile-scanner-screen {

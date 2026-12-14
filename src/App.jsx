@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Activity,
   Clock3,
   Filter,
   RefreshCcw,
@@ -10,7 +9,6 @@ import {
   Star,
   Sun,
   TrendingUp,
-  TrendingDown,
   Wifi,
   X,
 } from "lucide-react";
@@ -24,7 +22,6 @@ import {
   DEFAULT_FILTERS,
   fetchCandles,
   formatClock,
-  formatPercent,
   formatPrice,
   mergeLiveCandle,
   scanMarket,
@@ -40,12 +37,6 @@ const CHART_MODES = {
   btc: "btc",
   alt: "alt",
 };
-const ALT_CHART_TIMEFRAME_OPTIONS = [
-  { value: "1h", label: "1H" },
-  { value: "5m", label: "5m" },
-  { value: "1m", label: "1m" },
-];
-
 export default function App() {
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [results, setResults] = useState([]);
@@ -54,7 +45,7 @@ export default function App() {
   const [chartSymbol, setChartSymbol] = useState(BTC_CHART_SYMBOL);
   const [chartMode, setChartMode] = useState(CHART_MODES.btc);
   const [btcInterval, setBtcInterval] = useState("1h");
-  const [altChartTimeframe, setAltChartTimeframe] = useState(DEFAULT_ALT_CHART_TIMEFRAME);
+  const altChartTimeframe = DEFAULT_ALT_CHART_TIMEFRAME;
   const [chartCandles, setChartCandles] = useState({});
   const [altMonthlyCandles, setAltMonthlyCandles] = useState([]);
   const [favoriteSymbols, setFavoriteSymbols] = useState(readStoredFavorites);
@@ -269,8 +260,8 @@ export default function App() {
   }, [altChartTimeframe, chartMode, chartSymbol]);
 
   const favoriteSet = useMemo(() => new Set(favoriteSymbols), [favoriteSymbols]);
-  const belowResults = useMemo(() => results.filter((item) => item.belowAnyAverage), [results]);
-  const aboveResults = useMemo(() => results.filter((item) => item.aboveAnyAverage), [results]);
+  const belowResults = useMemo(() => results.filter((item) => item.trendDirection === "bearish"), [results]);
+  const aboveResults = useMemo(() => results.filter((item) => item.trendDirection === "bullish"), [results]);
 
   const filteredBelowResults = useMemo(() => {
     const term = query.trim().toUpperCase();
@@ -289,23 +280,6 @@ export default function App() {
       return matchesQuery && matchesFavorite;
     });
   }, [aboveResults, favoriteSet, query, showFavoritesOnly]);
-
-  const selected = useMemo(
-    () => results.find((item) => item.symbol === selectedSymbol) || null,
-    [results, selectedSymbol]
-  );
-
-  const summary = useMemo(() => {
-    const strongTrend = results.filter((item) => item.adx >= 25).length;
-    const strongerThanBtc = results.filter((item) => item.relativeToBtcPercent > 0).length;
-
-    return {
-      below: belowResults.length,
-      above: aboveResults.length,
-      strongTrend,
-      strongerThanBtc,
-    };
-  }, [aboveResults.length, belowResults, results]);
 
   const progressPercent = progress.total ? Math.round((progress.checked / progress.total) * 100) : 0;
   const visibleFavoriteCount = results.filter((item) => favoriteSet.has(item.symbol)).length;
@@ -351,13 +325,6 @@ export default function App() {
           </div>
         </header>
 
-        <section className="stats-grid">
-          <StatCard icon={<TrendingDown size={20} />} label="Abaixo MA/LSMA" value={summary.below} />
-          <StatCard icon={<TrendingUp size={20} />} label="Acima MA/LSMA" value={summary.above} />
-          <StatCard icon={<Activity size={20} />} label="ADX forte" value={summary.strongTrend} />
-          <StatCard icon={<Clock3 size={20} />} label="Mais fortes que BTC" value={summary.strongerThanBtc} />
-        </section>
-
         <div className="mobile-controls-slot">{scannerControls}</div>
       </section>
 
@@ -369,7 +336,7 @@ export default function App() {
             <div className="table-card below-table">
               <div className="table-title">
                 <Filter size={18} />
-                <span>{filteredBelowResults.length} abaixo</span>
+                <span>{filteredBelowResults.length} abaixo da LSMA 1700</span>
               </div>
 
               <div className="coin-list">
@@ -388,8 +355,8 @@ export default function App() {
                 {scanState !== "loading" && filteredBelowResults.length === 0 ? (
                   <div className="empty-state">
                     {showFavoritesOnly
-                      ? "Nenhuma favorita abaixo de MA/LSMA apareceu."
-                      : "Nenhuma altcoin abaixo de MA/LSMA apareceu."}
+                      ? "Nenhuma favorita abaixo da LSMA 1700 apareceu."
+                      : "Nenhuma altcoin abaixo da LSMA 1700 apareceu."}
                   </div>
                 ) : null}
               </div>
@@ -398,7 +365,7 @@ export default function App() {
             <div className="table-card above-table secondary-table">
               <div className="table-title">
                 <TrendingUp size={18} />
-                <span>{filteredAboveResults.length} acima</span>
+                <span>{filteredAboveResults.length} acima da LSMA 1700</span>
                 <div className="btc-chart-actions" aria-label="Timeframes dos graficos">
                   <button
                     className={chartMode === CHART_MODES.btc ? "btc-chart-button active" : "btc-chart-button"}
@@ -434,8 +401,8 @@ export default function App() {
                 {scanState !== "loading" && filteredAboveResults.length === 0 ? (
                   <div className="empty-state">
                     {showFavoritesOnly
-                      ? "Nenhuma favorita acima de MA/LSMA apareceu."
-                      : "Nenhuma altcoin acima de MA/LSMA apareceu."}
+                      ? "Nenhuma favorita acima da LSMA 1700 apareceu."
+                      : "Nenhuma altcoin acima da LSMA 1700 apareceu."}
                   </div>
                 ) : null}
               </div>
@@ -448,32 +415,6 @@ export default function App() {
             <X size={18} />
             Fechar
           </button>
-
-          <div className={chartMode === CHART_MODES.alt ? "selected-strip with-timeframe" : "selected-strip btc-dashboard"}>
-            {chartMode === CHART_MODES.alt ? (
-              <div className="chart-timeframe-actions" aria-label="Tempo do grafico da altcoin">
-                {ALT_CHART_TIMEFRAME_OPTIONS.map((option) => (
-                  <button
-                    key={option.value}
-                    className={altChartTimeframe === option.value ? "btc-chart-button active" : "btc-chart-button"}
-                    type="button"
-                    onClick={() => {
-                      if (altChartTimeframe === option.value) return;
-                      setAltChartTimeframe(option.value);
-                      setChartCandles({});
-                      setChartError({});
-                      setLiveStatus({ [option.value]: "loading" });
-                    }}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-            <SelectedMetric label="Preco" value={formatPrice(selected?.price)} />
-            <SelectedMetric label="ADX 14" value={formatNumber(selected?.adx)} />
-            <SelectedMetric label="vs BTC 24h" value={formatPercent(selected?.relativeToBtcPercent)} danger={selected?.relativeToBtcPercent < 0} />
-          </div>
 
           {chartMode === CHART_MODES.btc && !isCompactLayout ? (
             <BtcQuadView embedded interval={btcInterval} onInterval={setBtcInterval} theme={theme} onFullscreen={() => setBtcQuadOpen(true)} />
@@ -592,16 +533,6 @@ function ScannerControls({
   );
 }
 
-function StatCard({ icon, label, value }) {
-  return (
-    <article className="stat-card">
-      <div>{icon}</div>
-      <span>{label}</span>
-      <strong>{value}</strong>
-    </article>
-  );
-}
-
 function CoinRow({ item, selectedSymbol, favorite, onSelect, onToggleFavorite, zone }) {
   const isAbove = zone === "above" || (!zone && item.trendDirection === "bullish");
   const selectCurrent = () => onSelect(item.symbol);
@@ -641,13 +572,6 @@ function CoinRow({ item, selectedSymbol, favorite, onSelect, onToggleFavorite, z
           <Star size={15} fill={favorite ? "currentColor" : "none"} />
         </button>
         <strong>{formatPrice(item.price)}</strong>
-        <span className={item.priceDistancePercent >= 0 ? "success" : "danger"}>{formatPercent(item.priceDistancePercent)}</span>
-      </div>
-      <div className="coin-tags">
-        {item.pivotAlert ? <span className="tag-pivot-alert">{item.pivotAlert}</span> : null}
-        <span>{item.trend}</span>
-        <span className={item.relativeToBtcPercent >= 0 ? "tag-positive" : "tag-negative"}>{item.relativeLabel}</span>
-        <span>ADX {formatNumber(item.adx)}</span>
       </div>
     </div>
   );
@@ -660,20 +584,6 @@ function StatusPill({ icon, label }) {
       {label}
     </span>
   );
-}
-
-function SelectedMetric({ label, value, danger }) {
-  return (
-    <div className="selected-metric">
-      <span>{label}</span>
-      <strong className={danger ? "danger" : ""}>{value || "-"}</strong>
-    </div>
-  );
-}
-
-function formatNumber(value, digits = 1) {
-  if (!Number.isFinite(value)) return "-";
-  return value.toFixed(digits);
 }
 
 function formatUniverseLimit(value) {
