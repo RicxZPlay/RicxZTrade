@@ -325,6 +325,7 @@ const BtcQuadChart = memo(function BtcQuadChart({
   const extraBandMiddleLineRefs = useRef([]);
   const pivotLineRefs = useRef([]);
   const pivotOverlayRef = useRef(null);
+  const alertOverlayRef = useRef(null);
   const lrcLineRef = useRef(null);
   const lsmaLineRef = useRef(null);
   const extraLsmaLineRef = useRef(null);
@@ -405,10 +406,17 @@ const BtcQuadChart = memo(function BtcQuadChart({
     () => showBollingerBands ? clipBandLines(toChartBandLinesFromBars(fullChartData, bbPeriod, bbMultiplier), chartData) : null,
     [bbMultiplier, bbPeriod, chartData, fullChartData, showBollingerBands]
   );
-  const secondaryBandData = useMemo(
-    () => extraBollingerBands.map((band) => clipBandLines(toChartBandLinesFromBars(fullChartData, band.period, band.multiplier), chartData)),
-    [chartData, extraBollingerBands, fullChartData]
+  const fullBands = useMemo(
+    () => extraBollingerBands.map(band => toChartBandLinesFromBars(fullChartData, band.period, band.multiplier)),
+    [extraBollingerBands, fullChartData]
   );
+  const secondaryBandData = useMemo(
+    () => fullBands.map(band => clipBandLines(band, chartData)),
+    [fullBands, chartData]
+  );
+  const alert = useMemo(() => config.type === "renko"
+    ? renkoAlert(fullChartData, fullBands[0]?.middle.at(-1))
+    : null, [config.type, fullChartData, fullBands]);
   const pivotLineData = useMemo(
     () => showPivots ? toChartPivots(fullChartData, pivotConfig, monthlyCandles) : [],
     [fullChartData, monthlyCandles, pivotConfig, showPivots]
@@ -688,6 +696,10 @@ const BtcQuadChart = memo(function BtcQuadChart({
     };
 
     chartRef.current = chart;
+    if (config.type === "renko") {
+      alertOverlayRef.current = createRenkoAlertOverlay(priceSeries);
+      priceSeries.attachPrimitive(alertOverlayRef.current);
+    }
     priceSeriesRef.current = priceSeries;
     stochRsiKLineRef.current = stochRsiKLine;
     stochRsiDLineRef.current = stochRsiDLine;
@@ -807,6 +819,7 @@ const BtcQuadChart = memo(function BtcQuadChart({
       chart.unsubscribeClick(handleChartClick);
       chart.remove();
       chartRef.current = null;
+      alertOverlayRef.current = null;
       priceSeriesRef.current = null;
       stochRsiKLineRef.current = null;
       stochRsiDLineRef.current = null;
@@ -920,6 +933,7 @@ const BtcQuadChart = memo(function BtcQuadChart({
     const incrementalSync = isHighFrequencyChart(config);
 
     try {
+      if (alertOverlayRef.current) alertOverlayRef.current.signal = alert;
       syncSeriesData(priceSeriesRef.current, chartData, seriesSyncRef.current, "price", incrementalSync);
       syncSeriesData(
         stochRsiKLineRef.current,
@@ -1075,7 +1089,7 @@ const BtcQuadChart = memo(function BtcQuadChart({
       showRecentBars(chartRef.current, getChartVisibleBars(config), chartData.length, getChartRightOffset(config));
       centeredOnceRef.current = true;
     }
-  }, [bandFillData, chartData, config, emaOffset, emaPeriod, extraBollingerBands, extraEmaOffset, extraEmaPeriod, extraLsmaPeriod, extraLsmas, extraMovingAverages, extraVwmaPeriod, fullChartData, interactionRevision, isCompact, lrcPeriod, lsmaPeriod, maOffset, maPeriod, pivotLineData, secondaryBandData, showBbMiddle, showBollingerBands, showEma, showExtraEma, showExtraLsma, showExtraVwma, showLrc, showLsma, showMa, showStochRsi, showStochRsiD, showVwma, stochRsiData, vwmaPeriod]);
+  }, [alert, bandFillData, chartData, config, emaOffset, emaPeriod, extraBollingerBands, extraEmaOffset, extraEmaPeriod, extraLsmaPeriod, extraLsmas, extraMovingAverages, extraVwmaPeriod, fullChartData, interactionRevision, isCompact, lrcPeriod, lsmaPeriod, maOffset, maPeriod, pivotLineData, secondaryBandData, showBbMiddle, showBollingerBands, showEma, showExtraEma, showExtraLsma, showExtraVwma, showLrc, showLsma, showMa, showStochRsi, showStochRsiD, showVwma, stochRsiData, vwmaPeriod]);
 
   const handleToolClick = (event) => {
     if (activeTool === TOOLS.cursor) return;
@@ -1845,6 +1859,54 @@ function createPivotOverlay(chart, series, compact, color) {
   return overlay;
 }
 
+
+function createRenkoAlertOverlay(series) {
+  const overlay = {
+    signal: null,
+    paneViews: () => [overlay],
+    renderer: () => overlay,
+    zOrder: () => "top",
+    draw(target) {
+      if (!overlay.signal) return;
+      const { side, price } = overlay.signal;
+      const y = series.priceToCoordinate(price);
+      target.useMediaCoordinateSpace(({ context: ctx, mediaSize: { width, height } }) => {
+        if (!Number.isFinite(y) || y < 0 || y > height) return;
+        const label = side + " em " + formatPrice(price);
+        ctx.font = "bold 12px sans-serif";
+        const w = ctx.measureText(label).width + 16;
+        const x = Math.max(4, width - w - 10);
+        const top = Math.max(1, Math.min(y - 11, height - 23));
+        ctx.fillStyle = ctx.strokeStyle = side === "SHORT" ? "#be3446" : "#087650";
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(Math.max(0, x - 65), y);
+        ctx.lineTo(x, y);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.roundRect(x, top, w, 22, 4);
+        ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.fillText(label, x + 8, top + 15);
+      });
+    },
+  };
+  return overlay;
+}
+
+function renkoAlert(bars, middle) {
+  if (!Number.isFinite(middle?.value)) return null;
+  const brick = bars.findLast(bar => !bar.projected);
+  if (!brick || brick.time !== middle.time) return null;
+  const offset = 0.0022;
+  if (brick.close > brick.open && brick.close > middle.value) {
+    return { side: "SHORT", price: middle.value * (1 - offset) };
+  }
+  if (brick.close < brick.open && brick.close < middle.value) {
+    return { side: "LONG", price: middle.value * (1 + offset) };
+  }
+  return null;
+}
 
 function toChartBandLinesFromBars(data, period = BTC_BB_PERIOD, multiplier = BTC_BB_MULTIPLIER) {
   const bars = Array.isArray(data) ? data.filter(bar => !bar.projected) : [];
