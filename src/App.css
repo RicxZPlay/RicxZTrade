@@ -944,6 +944,29 @@ input:focus,
   overflow: hidden;
 }
 
+.btc-intervals {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+.btc-intervals button {
+  background: transparent;
+  color: var(--text-muted);
+  border: none;
+  border-radius: 4px;
+  min-width: 36px;
+  min-height: 30px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.btc-intervals button:hover,
+.btc-intervals button[aria-pressed="true"] {
+  background: var(--warning-soft);
+  color: var(--text-strong);
+}
+
 .btc-quad-card-header {
   display: flex;
   align-items: center;

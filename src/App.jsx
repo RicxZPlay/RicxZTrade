@@ -53,6 +53,7 @@ export default function App() {
   const [selectedSymbol, setSelectedSymbol] = useState("");
   const [chartSymbol, setChartSymbol] = useState(BTC_CHART_SYMBOL);
   const [chartMode, setChartMode] = useState(CHART_MODES.btc);
+  const [btcInterval, setBtcInterval] = useState("15m");
   const [altChartTimeframe, setAltChartTimeframe] = useState(DEFAULT_ALT_CHART_TIMEFRAME);
   const [chartCandles, setChartCandles] = useState({});
   const [altMonthlyCandles, setAltMonthlyCandles] = useState([]);
@@ -475,7 +476,7 @@ export default function App() {
           </div>
 
           {chartMode === CHART_MODES.btc && !isCompactLayout ? (
-            <BtcQuadView embedded theme={theme} onFullscreen={() => setBtcQuadOpen(true)} />
+            <BtcQuadView embedded interval={btcInterval} onInterval={setBtcInterval} theme={theme} onFullscreen={() => setBtcQuadOpen(true)} />
           ) : null}
 
           {chartMode === CHART_MODES.alt && (!isCompactLayout || chartOverlayOpen) ? (
@@ -496,7 +497,7 @@ export default function App() {
         </section>
       </section>
 
-      {btcQuadOpen ? <BtcQuadView theme={theme} onClose={() => setBtcQuadOpen(false)} /> : null}
+      {btcQuadOpen ? <BtcQuadView interval={btcInterval} onInterval={setBtcInterval} theme={theme} onClose={() => setBtcQuadOpen(false)} /> : null}
     </main>
   );
 }

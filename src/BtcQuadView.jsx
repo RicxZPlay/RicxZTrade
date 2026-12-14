@@ -61,15 +61,16 @@ const DESKTOP_RENDERABLE_BARS = 3000;
 const HIGH_FREQUENCY_VISIBLE_BARS = 1500;
 const INITIAL_CANDLE_HISTORY_LIMIT = 4200;
 const BTC_CANDLE_CHART_ID = "candles-1m";
-const BTC_RENKO_CHART_ID = "renko-30m";
-const BTC_MAIN_CHART_IDS = [BTC_CANDLE_CHART_ID, BTC_RENKO_CHART_ID];
+const BTC_INTERVALS = { "1m": 60, "15m": 900, "1h": 3600, "4h": 14400 };
+const renkoChart = BTC_QUAD_CHARTS.find(item => item.id === "renko-1d");
+const candleChart = BTC_QUAD_CHARTS.find(item => item.id === BTC_CANDLE_CHART_ID);
 const TOOLS = {
   cursor: "cursor",
   trend: "trend",
   ruler: "ruler",
 };
 
-export default function BtcQuadView({ embedded = false, onClose, onFullscreen, theme }) {
+export default function BtcQuadView({ embedded = false, onClose, onFullscreen, theme, interval, onInterval }) {
   const [chartCandles, setChartCandles] = useState(() => ({}));
   const [monthlyCandles, setMonthlyCandles] = useState(() => []);
   const [errors, setErrors] = useState(() => ({}));
@@ -78,24 +79,17 @@ export default function BtcQuadView({ embedded = false, onClose, onFullscreen, t
   const [clearSignal, setClearSignal] = useState({ id: 0, target: null });
   const [selectedDrawing, setSelectedDrawing] = useState(null);
   const isCompact = useMediaQuery("(max-width: 820px)");
-  const visibleCharts = useMemo(
-    () => BTC_MAIN_CHART_IDS
-      .map((id) => BTC_QUAD_CHARTS.find((config) => config.id === id))
-      .filter(Boolean),
-    []
-  );
+  const visibleCharts = useMemo(() => [
+    interval === "15m" ? candleChart : {
+      ...candleChart, interval, id: `btc-candle-${interval}`,
+      title: `BTC ${interval}`, fallbackSeconds: BTC_INTERVALS[interval],
+    },
+    renkoChart,
+  ], [interval]);
   const btcPrice = useMemo(() => {
-    const sourceCandles = [
-      chartCandles["renko-4h"],
-      chartCandles["candles-15m-lsma"],
-      chartCandles["candles-1s"],
-      chartCandles["candles-1m"],
-      chartCandles["candles-5m"],
-      chartCandles["candles-15m"],
-      chartCandles["candles-4h"],
-    ].find((candles) => candles?.length > 0);
+    const sourceCandles = visibleCharts.map(item => chartCandles[item.id]).find(data => data?.length);
     return liveBtcPrice ?? sourceCandles?.at(-1)?.close ?? null;
-  }, [chartCandles, liveBtcPrice]);
+  }, [chartCandles, liveBtcPrice, visibleCharts]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -287,6 +281,7 @@ export default function BtcQuadView({ embedded = false, onClose, onFullscreen, t
         {visibleCharts.map((config) => (
           <BtcQuadChart
             key={config.id}
+            onInterval={onInterval}
             candles={chartCandles[config.id] || []}
             config={config}
             error={errors[config.id]}
@@ -305,6 +300,7 @@ export default function BtcQuadView({ embedded = false, onClose, onFullscreen, t
 }
 
 const BtcQuadChart = memo(function BtcQuadChart({
+  onInterval,
   activeTool,
   candles,
   clearSignal,
@@ -1125,6 +1121,14 @@ const BtcQuadChart = memo(function BtcQuadChart({
     <article className={getChartCardClassName(config)}>
       <div className="btc-quad-card-header">
         <strong>{config.title}</strong>
+        {config.type === "candles" && (
+          <div className="btc-intervals" role="group" aria-label="Período das velas BTC">
+            {Object.keys(BTC_INTERVALS).map(value => (
+              <button key={value} type="button" aria-pressed={config.interval === value}
+                onClick={() => onInterval(value)}>{value}</button>
+            ))}
+          </div>
+        )}
         <div className="btc-quad-card-meta">
           <span>{legends.join(" / ")}</span>
         </div>
@@ -1200,10 +1204,10 @@ function getChartBbMultiplier(config) {
 
 function getChartCardClassName(config) {
   const classes = ["btc-quad-card"];
-  if (config?.id === "candles-1m") classes.push("btc-quad-card-normal-1m");
+  if (config?.type === "candles") classes.push("btc-quad-card-normal-1m");
   if (config?.id === "candles-15m-lsma") classes.push("btc-quad-card-normal-15m");
   if (config?.id === "renko-4h") classes.push("btc-quad-card-renko-4h");
-  if (config?.id === "renko-30m") classes.push("btc-quad-card-renko-15m");
+  if (config?.id === "renko-1d") classes.push("btc-quad-card-renko-15m");
   return classes.join(" ");
 }
 
