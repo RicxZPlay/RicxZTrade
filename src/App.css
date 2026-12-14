@@ -1734,7 +1734,6 @@ input:focus,
 
   .btc-quad-topbar > div:first-child {
     min-width: 0;
-    padding-right: 112px;
   }
 
   .symbol-quote {
@@ -1758,9 +1757,7 @@ input:focus,
     background: #087a49;
     border-color: #087a49;
     color: #fff;
-    position: absolute;
-    top: 5px;
-    right: 8px;
+    justify-self: end;
     display: inline-flex;
     gap: 4px;
     width: auto;
