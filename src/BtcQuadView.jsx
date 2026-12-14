@@ -1219,7 +1219,8 @@ const BtcQuadChart = memo(function BtcQuadChart({
               upper={bandFillData?.upper}
             />
           ) : null}
-          {[...drawings, draftDrawing].filter(Boolean).map((drawing) => (
+          <LiveDrawings chart={drawingContext.chart} enabled={drawings.length > 0 || !!draftDrawing}>
+            {() => [...drawings, draftDrawing].filter(Boolean).map((drawing) => (
             <DrawingLayer
               key={drawing.id}
               drawing={drawing}
@@ -1230,7 +1231,8 @@ const BtcQuadChart = memo(function BtcQuadChart({
               draft={drawing.id.startsWith("draft")}
               selected={selectedDrawing?.chartId === config.id && selectedDrawing.id === drawing.id}
             />
-          ))}
+            ))}
+          </LiveDrawings>
         </svg>
       </div>
       {error ? <div className="btc-quad-error">{error}</div> : null}
@@ -2114,6 +2116,38 @@ function toChartLineVwma(bars, period) {
   });
 
   return points;
+}
+
+// Reproject only drawings during gestures, without rebuilding the Renko band or indicators.
+function LiveDrawings({ chart, enabled, children }) {
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    if (!chart || !enabled) return;
+    const scale = chart.timeScale();
+    let frame = null;
+    const schedule = () => {
+      if (frame !== null) return;
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        redraw(value => value + 1);
+      });
+    };
+    const drag = event => {
+      if (event.buttons || event.type === "touchmove") schedule();
+    };
+    scale.subscribeVisibleLogicalRangeChange(schedule);
+    window.addEventListener("pointermove", drag, true);
+    window.addEventListener("touchmove", drag, { capture: true, passive: true });
+    window.addEventListener("wheel", schedule, { capture: true, passive: true });
+    return () => {
+      scale.unsubscribeVisibleLogicalRangeChange(schedule);
+      window.removeEventListener("pointermove", drag, true);
+      window.removeEventListener("touchmove", drag, true);
+      window.removeEventListener("wheel", schedule, true);
+      if (frame !== null) cancelAnimationFrame(frame);
+    };
+  }, [chart, enabled]);
+  return children();
 }
 
 function DrawingLayer({ drawing, chart, series, chartMeta, draft, selected, onEdit }) {
