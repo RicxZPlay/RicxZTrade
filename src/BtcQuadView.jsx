@@ -243,7 +243,10 @@ export default function BtcQuadView({ embedded = false, onClose, onFullscreen, t
       <header className="btc-quad-topbar">
         <div>
           <p className="eyebrow">{isCompact ? "RicxZTrade" : "BTC Graf."}</p>
-          <h2>BTCUSDT</h2>
+          <div className={isCompact ? "symbol-quote" : undefined}>
+            <h2>BTCUSDT</h2>
+            {isCompact && <span className="quote-value">{formatPrice(btcPrice)}</span>}
+          </div>
         </div>
         <div className="btc-quad-actions">
           <div className="drawing-tools" aria-label="Ferramentas dos graficos BTC">
@@ -279,9 +282,11 @@ export default function BtcQuadView({ embedded = false, onClose, onFullscreen, t
               <Trash2 size={15} />
             </ToolButton>
           </div>
-          <div className="btc-quad-quote-actions">
-            <span className="btc-quad-price">{formatPrice(btcPrice)}</span>
-          </div>
+          {!isCompact && (
+            <div className="btc-quad-quote-actions">
+              <span className="btc-quad-price">{formatPrice(btcPrice)}</span>
+            </div>
+          )}
           {embedded ? (
             <button className="btc-quad-fullscreen" type="button" onClick={onFullscreen}>
               <Maximize2 size={15} />

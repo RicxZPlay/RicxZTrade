@@ -459,7 +459,10 @@ export default function CryptoChart({ symbol, candles, monthlyCandles = [], live
       <div className="chart-header">
         <div>
           <p className="eyebrow">{isAltChart ? `Altcoin ${timeframeLabel}` : `Renko ${timeframeLabel}`}</p>
-          <h2>{symbol || "Selecione uma moeda"}</h2>
+          <div className="symbol-quote">
+            <h2>{symbol || "Selecione uma moeda"}</h2>
+            {isAltChart && <span className="quote-value">{formatPrice(stats.price)}</span>}
+          </div>
         </div>
         <div className="chart-controls">
           <div className="drawing-tools" aria-label="Ferramentas do grafico">

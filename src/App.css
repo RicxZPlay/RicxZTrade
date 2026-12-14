@@ -664,6 +664,21 @@ input:focus,
   display: none;
 }
 
+.symbol-quote {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.quote-value {
+  color: var(--success);
+  font-size: 1rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .chart-header {
   flex: 0 0 auto;
   padding: 11px 14px 8px;
@@ -1658,6 +1673,7 @@ input:focus,
   }
 
   .detail-panel.mobile-chart-open .chart-header {
+    flex-wrap: wrap;
     align-items: center;
     flex-direction: row;
     gap: 8px;
@@ -1718,6 +1734,19 @@ input:focus,
 
   .btc-quad-topbar > div:first-child {
     min-width: 0;
+    padding-right: 112px;
+  }
+
+  .symbol-quote {
+    gap: 3px 7px;
+  }
+
+  .quote-value {
+    background: var(--accent-soft);
+    border-radius: 5px;
+    padding: 3px 6px;
+    font-size: 1.06rem;
+    line-height: 1.2;
   }
 
   .btc-quad-topbar h2 {
