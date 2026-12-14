@@ -2175,6 +2175,9 @@ input:focus,
 .toggle-row, .toggle-row input { cursor: pointer; }
 .table-title { background: var(--surface-deep); }
 .below-table .table-title { color: var(--danger); justify-content: flex-start; }
+@media (min-width: 821px) {
+  .below-table .table-title { justify-content: flex-end; }
+}
 .above-count { color: var(--success); }
 .coin-row {
   background: var(--input-bg);
