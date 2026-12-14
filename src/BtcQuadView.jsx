@@ -1883,11 +1883,6 @@ function createRenkoAlertOverlay(series) {
         ctx.moveTo(Math.max(0, x - 65), y);
         ctx.lineTo(x, y);
         ctx.stroke();
-        if (overlay.signal.crossed) {
-          ctx.beginPath();
-          ctx.arc(x - 8, y, 4, 0, Math.PI * 2);
-          ctx.fill();
-        }
         ctx.beginPath();
         ctx.roundRect(x, top, w, 22, 4);
         ctx.fill();
@@ -1901,18 +1896,16 @@ function createRenkoAlertOverlay(series) {
 
 function renkoAlert(bars, middle) {
   if (!Number.isFinite(middle?.value)) return null;
-  // The preview can cross the target without reversing the setup.
-  const anchor = bars.findLast(bar => !bar.projected);
-  if (!anchor || anchor.time !== middle.time || anchor.close === middle.value) return null;
-  const short = anchor.close > middle.value;
+  const brick = bars.at(-1);
+  if (!brick) return null;
   const offset = 0.0022;
-  const price = middle.value * (short ? 1 - offset : 1 + offset);
-  const latest = bars.at(-1);
-  return {
-    side: short ? "SHORT" : "LONG",
-    price,
-    crossed: latest.projected && (short ? latest.close <= price : latest.close >= price),
-  };
+  if (brick.close > brick.open && brick.close > middle.value) {
+    return { side: "SHORT", price: middle.value * (1 - offset) };
+  }
+  if (brick.close < brick.open && brick.close < middle.value) {
+    return { side: "LONG", price: middle.value * (1 + offset) };
+  }
+  return null;
 }
 
 function toChartBandLinesFromBars(data, period = BTC_BB_PERIOD, multiplier = BTC_BB_MULTIPLIER) {
