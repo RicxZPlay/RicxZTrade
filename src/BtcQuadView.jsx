@@ -1896,8 +1896,8 @@ function createRenkoAlertOverlay(series) {
 
 function renkoAlert(bars, middle) {
   if (!Number.isFinite(middle?.value)) return null;
-  const brick = bars.findLast(bar => !bar.projected);
-  if (!brick || brick.time !== middle.time) return null;
+  const brick = bars.at(-1);
+  if (!brick) return null;
   const offset = 0.0022;
   if (brick.close > brick.open && brick.close > middle.value) {
     return { side: "SHORT", price: middle.value * (1 - offset) };
