@@ -414,9 +414,7 @@ const BtcQuadChart = memo(function BtcQuadChart({
     () => fullBands.map(band => clipBandLines(band, chartData)),
     [fullBands, chartData]
   );
-  const alert = useMemo(() => config.type === "renko"
-    ? renkoAlert(fullChartData, fullBands[0]?.middle.at(-1))
-    : null, [config.type, fullChartData, fullBands]);
+  const alert = config.type === "renko" ? fullBands[0]?.middle.at(-1)?.value : null;
   const pivotLineData = useMemo(
     () => showPivots ? toChartPivots(fullChartData, pivotConfig, monthlyCandles) : [],
     [fullChartData, monthlyCandles, pivotConfig, showPivots]
@@ -1867,46 +1865,48 @@ function createRenkoAlertOverlay(series) {
     renderer: () => overlay,
     zOrder: () => "top",
     draw(target) {
-      if (!overlay.signal) return;
-      const { side, price } = overlay.signal;
-      const y = series.priceToCoordinate(price);
+      const middle = overlay.signal;
+      if (!Number.isFinite(middle)) return;
       target.useMediaCoordinateSpace(({ context: ctx, mediaSize: { width, height } }) => {
-        if (!Number.isFinite(y) || y < 0 || y > height) return;
-        const label = side + " em " + formatPrice(price);
+        const offset = 0.0022;
+        const levels = [
+          { side: "LONG", price: middle * (1 + offset), color: "#087650" },
+          { side: "SHORT", price: middle * (1 - offset), color: "#be3446" },
+        ].map(level => ({ ...level, y: series.priceToCoordinate(level.price) }));
+        if (levels.some(level => !Number.isFinite(level.y))) return;
+
+        // Keep both labels readable when zooming or panning past a target.
+        const gap = 26;
+        const first = Math.max(12, Math.min(levels[0].y, height - gap - 12));
+        const second = Math.max(first + gap, Math.min(levels[1].y, height - 12));
         ctx.font = "bold 12px sans-serif";
-        const w = ctx.measureText(label).width + 16;
-        const x = Math.max(4, width - w - 10);
-        const top = Math.max(1, Math.min(y - 11, height - 23));
-        ctx.fillStyle = ctx.strokeStyle = side === "SHORT" ? "#be3446" : "#087650";
-        ctx.setLineDash([4, 3]);
-        ctx.beginPath();
-        ctx.moveTo(Math.max(0, x - 65), y);
-        ctx.lineTo(x, y);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.roundRect(x, top, w, 22, 4);
-        ctx.fill();
-        ctx.fillStyle = "#fff";
-        ctx.fillText(label, x + 8, top + 15);
+        levels.forEach(({ side, price, color, y }, index) => {
+          const center = index ? second : first;
+          const arrow = y < 0 ? "\u2191 " : y > height ? "\u2193 " : "";
+          const label = arrow + side + " em " + formatPrice(price);
+          const w = ctx.measureText(label).width + 16;
+          const x = Math.max(4, width - w - 10);
+          ctx.fillStyle = ctx.strokeStyle = color;
+          if (!arrow) {
+            ctx.setLineDash([4, 3]);
+            ctx.beginPath();
+            ctx.moveTo(Math.max(0, x - 65), y);
+            ctx.lineTo(x - 12, y);
+            ctx.lineTo(x, center);
+            ctx.stroke();
+          }
+          ctx.beginPath();
+          ctx.roundRect(x, center - 11, w, 22, 4);
+          ctx.fill();
+          ctx.fillStyle = "#fff";
+          ctx.fillText(label, x + 8, center + 4);
+        });
       });
     },
   };
   return overlay;
 }
 
-function renkoAlert(bars, middle) {
-  if (!Number.isFinite(middle?.value)) return null;
-  const brick = bars.at(-1);
-  if (!brick) return null;
-  const offset = 0.0022;
-  if (brick.close > brick.open && brick.close > middle.value) {
-    return { side: "SHORT", price: middle.value * (1 - offset) };
-  }
-  if (brick.close < brick.open && brick.close < middle.value) {
-    return { side: "LONG", price: middle.value * (1 + offset) };
-  }
-  return null;
-}
 
 function toChartBandLinesFromBars(data, period = BTC_BB_PERIOD, multiplier = BTC_BB_MULTIPLIER) {
   const bars = Array.isArray(data) ? data.filter(bar => !bar.projected) : [];
