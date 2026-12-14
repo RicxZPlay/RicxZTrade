@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Clock3,
-  Filter,
+  ChevronRight,
+  TrendingDown,
   RefreshCcw,
   Search,
-  SlidersHorizontal,
   Moon,
   Star,
   Sun,
@@ -42,7 +42,6 @@ export default function App() {
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [results, setResults] = useState([]);
   const [query, setQuery] = useState("");
-  const [selectedSymbol, setSelectedSymbol] = useState("");
   const [chartSymbol, setChartSymbol] = useState(BTC_CHART_SYMBOL);
   const [chartMode, setChartMode] = useState(CHART_MODES.btc);
   const [btcInterval, setBtcInterval] = useState("1h");
@@ -68,7 +67,6 @@ export default function App() {
   const chartRequestRef = useRef(0);
 
   const selectSymbol = useCallback((symbol) => {
-    setSelectedSymbol(symbol);
     setChartMode(CHART_MODES.alt);
     setChartSymbol(symbol);
     setAltMonthlyCandles([]);
@@ -108,10 +106,6 @@ export default function App() {
       setLastScan(Date.now());
       setScanState("success");
 
-      setSelectedSymbol((current) => {
-        if (current && signals.some((item) => item.symbol === current)) return current;
-        return signals[0]?.symbol || current || "";
-      });
     } catch (scanError) {
       if (controller.signal.aborted) return;
       setScanState("error");
@@ -356,7 +350,7 @@ export default function App() {
           <div className="coins-stage">
             <div className="table-card below-table">
               <div className="table-title">
-                <Filter size={18} />
+                <TrendingDown size={18} />
                 <span>{filteredBelowResults.length} abaixo da LSMA 1700</span>
               </div>
 
@@ -366,7 +360,7 @@ export default function App() {
                     zone="below"
                     key={item.symbol}
                     item={item}
-                    selectedSymbol={selectedSymbol}
+                    selectedSymbol={chartMode === CHART_MODES.alt ? chartSymbol : null}
                     favorite={favoriteSet.has(item.symbol)}
                     onSelect={selectSymbol}
                     onToggleFavorite={toggleFavorite}
@@ -414,7 +408,7 @@ export default function App() {
                     zone="above"
                     key={item.symbol}
                     item={item}
-                    selectedSymbol={selectedSymbol}
+                    selectedSymbol={chartMode === CHART_MODES.alt ? chartSymbol : null}
                     favorite={favoriteSet.has(item.symbol)}
                     onSelect={selectSymbol}
                     onToggleFavorite={toggleFavorite}
@@ -487,21 +481,16 @@ function ScannerControls({
           <p className="eyebrow">Scanner</p>
           <h2>Filtros</h2>
         </div>
-        <SlidersHorizontal size={20} />
       </div>
 
       <div className="filter-grid">
         <label>
-          <span>Universo</span>
+          <span>Universo CoinMarketCap</span>
           <select
             value={filters.universeSize}
             onChange={(event) => setFilters((current) => ({ ...current, universeSize: Number(event.target.value) }))}
           >
-            <option value={30}>Top 30 CoinMarketCap</option>
-            <option value={60}>Top 60 CoinMarketCap</option>
-            <option value={100}>Top 100 CoinMarketCap</option>
-            <option value={120}>Top 120 CoinMarketCap</option>
-            <option value={150}>Top 150 CoinMarketCap</option>
+            {[30, 60, 100, 120, 150].map(size => <option key={size} value={size}>Top {size}</option>)}
           </select>
         </label>
 
@@ -577,7 +566,7 @@ function CoinRow({ item, selectedSymbol, favorite, onSelect, onToggleFavorite, z
       onKeyDown={selectByKeyboard}
     >
       <div className="coin-main">
-        <strong>{item.baseAsset}</strong>
+        <strong>{item.baseAsset} <ChevronRight size={15} aria-hidden="true" /></strong>
         <span>{item.symbol}</span>
       </div>
       <div className="coin-price">

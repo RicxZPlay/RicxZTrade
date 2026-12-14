@@ -285,7 +285,7 @@ export default function BtcQuadView({ embedded = false, onClose, onFullscreen, t
           {embedded ? (
             <button className="btc-quad-fullscreen" type="button" onClick={onFullscreen}>
               <Maximize2 size={15} />
-              Graficos em tela cheia
+              Tela cheia
             </button>
           ) : (
             <button className="btc-quad-close" type="button" onClick={onClose} aria-label={isCompact ? "Voltar para Altcoins" : "Fechar BTC Graf."}>
@@ -2466,7 +2466,7 @@ function formatTickTime(time) {
 function getPalette(theme) {
   if (theme === "light") {
     return {
-      background: "#f1f4f0",
+      background: "#ffffff",
       lsma: "#475569",
       text: "#617086",
       grid: "rgba(24, 35, 54, 0.08)",
@@ -2480,7 +2480,7 @@ function getPalette(theme) {
   }
 
   return {
-    background: "#101319",
+    background: "#17212b",
     lsma: BTC_LSMA_COLOR,
     text: "#a8b3c7",
     grid: "rgba(255, 255, 255, 0.055)",
