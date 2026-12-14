@@ -305,7 +305,10 @@ export default function App() {
       <section className="mobile-scanner-screen">
         <header className="topbar">
           <div className="top-spacer" />
-          <h1 className="brand-title">RicxZ</h1>
+          <h1 className="brand-title">
+            <img src="/RicxZTrade.svg" alt="" />
+            <span>RicxZ<span>Trade</span></span>
+          </h1>
 
           <div className="top-actions">
             <StatusPill icon={<Wifi size={16} />} label={scanState === "loading" ? "Buscando" : "Online"} />

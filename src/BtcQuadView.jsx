@@ -224,7 +224,7 @@ export default function BtcQuadView({ embedded = false, onClose, onFullscreen, t
     <section className={embedded ? "btc-quad-panel" : "btc-quad-overlay"} aria-label="Graficos do BTC">
       <header className="btc-quad-topbar">
         <div>
-          <p className="eyebrow">BTC Graf.</p>
+          <p className="eyebrow">{isCompact ? "RicxZTrade" : "BTC Graf."}</p>
           <h2>BTCUSDT</h2>
         </div>
         <div className="btc-quad-actions">
