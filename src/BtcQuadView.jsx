@@ -1874,8 +1874,9 @@ function PivotLabels({ chart, chartMeta, compact = false, lines, series }) {
 }
 
 
-function toChartBandLinesFromBars(bars, period = BTC_BB_PERIOD, multiplier = BTC_BB_MULTIPLIER) {
-  if (!Array.isArray(bars) || bars.length < period) {
+function toChartBandLinesFromBars(data, period = BTC_BB_PERIOD, multiplier = BTC_BB_MULTIPLIER) {
+  const bars = Array.isArray(data) ? data.filter(bar => !bar.projected) : [];
+  if (bars.length < period) {
     return { upper: [], middle: [], lower: [] };
   }
 
