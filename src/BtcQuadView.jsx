@@ -1910,24 +1910,23 @@ function createRenkoAlertOverlay(series) {
       if (!Number.isFinite(middle)) return;
       target.useMediaCoordinateSpace(({ context: ctx, mediaSize: { width, height } }) => {
         const offset = 0.0022;
+        const stopOffset = 0.0046;
         const levels = [
+          { side: "STOP SHORT", price: middle * (1 + stopOffset), color: "#1d4ed8" },
           { side: "LONG", price: middle * (1 + offset), color: "#087650" },
-          { side: "STOP", price: middle, color: "#1d4ed8" },
           { side: "SHORT", price: middle * (1 - offset), color: "#be3446" },
+          { side: "STOP LONG", price: middle * (1 - stopOffset), color: "#1d4ed8" },
         ].map(level => ({ ...level, y: series.priceToCoordinate(level.price) }));
         if (levels.some(level => !Number.isFinite(level.y))) return;
 
-        // Reserve space above and below STOP for the two targets.
-        const gap = 26;
-        const stop = Math.max(12 + gap, Math.min(levels[1].y, height - gap - 12));
-        const centers = [
-          Math.max(12, Math.min(levels[0].y, stop - gap)),
-          stop,
-          Math.max(stop + gap, Math.min(levels[2].y, height - 12)),
-        ];
+        // Keep labels apart while anchoring each guide to its actual price.
+        const gap = Math.min(26, (height - 24) / (levels.length - 1));
+        let nextCenter = 12;
         ctx.font = "bold 12px sans-serif";
         levels.forEach(({ side, price, color, y }, index) => {
-          const center = centers[index];
+          const bottom = height - 12 - gap * (levels.length - 1 - index);
+          const center = Math.max(nextCenter, Math.min(y, bottom));
+          nextCenter = center + gap;
           const arrow = y < 0 ? "\u2191 " : y > height ? "\u2193 " : "";
           const label = arrow + side + " em " + formatPrice(price);
           const w = ctx.measureText(label).width + 16;
