@@ -358,6 +358,7 @@ const BtcQuadChart = memo(function BtcQuadChart({
   const fastLineRef = useRef(null);
   const middleLineRef = useRef(null);
   const extraBandLineRefs = useRef([]);
+  const candleBandFillRef = useRef(null);
   const extraBandMiddleLineRefs = useRef([]);
   const pivotLineRefs = useRef([]);
   const pivotOverlayRef = useRef(null);
@@ -735,6 +736,10 @@ const BtcQuadChart = memo(function BtcQuadChart({
     fastLineRef.current = fastLine;
     middleLineRef.current = middleLine;
     extraBandLineRefs.current = extraBandLines;
+    if (config.type === "candles" && extraBandLines.length) {
+      candleBandFillRef.current = createCandleBandFill(chart, priceSeries);
+      priceSeries.attachPrimitive(candleBandFillRef.current);
+    }
     extraBandMiddleLineRefs.current = extraBandMiddleLines;
     pivotLineRefs.current = pivotLines;
     lrcLineRef.current = lrcLine;
@@ -854,6 +859,7 @@ const BtcQuadChart = memo(function BtcQuadChart({
       fastLineRef.current = null;
       middleLineRef.current = null;
       extraBandLineRefs.current = [];
+      candleBandFillRef.current = null;
       extraBandMiddleLineRefs.current = [];
       pivotLineRefs.current = [];
       pivotOverlayRef.current = null;
@@ -994,6 +1000,7 @@ const BtcQuadChart = memo(function BtcQuadChart({
         "bbMiddle",
         incrementalSync
       );
+      if (candleBandFillRef.current) candleBandFillRef.current.band = secondaryBandData[0];
       secondaryBandData.forEach((bandData, index) => {
         syncSeriesData(
           extraBandLineRefs.current[index * 2],
@@ -1860,6 +1867,41 @@ function BollingerBandFill({ chart, chartMeta, lower, series, upper }) {
   ].join(" ");
 
   return <polygon className="bb-fill-zone" points={polygonPoints} />;
+}
+
+function createCandleBandFill(chart, series) {
+  const fill = {
+    band: null,
+    paneViews: () => [fill],
+    renderer: () => fill,
+    zOrder: () => "bottom",
+    draw(target) {
+      const { upper, lower } = fill.band ?? {};
+      const scale = chart.timeScale();
+      const range = scale.getVisibleRange();
+      if (!range || !upper?.length || upper.length !== lower?.length) return;
+      // Include a point beyond each edge so the fill meets the lines during pan and zoom.
+      const first = Math.max(0, upper.findIndex(point => point.time >= range.from) - 1);
+      target.useMediaCoordinateSpace(({ context }) => {
+        context.beginPath();
+        const bottom = [];
+        for (let i = first; i < upper.length; i++) {
+          const x = scale.timeToCoordinate(upper[i].time);
+          const high = series.priceToCoordinate(upper[i].value);
+          const low = series.priceToCoordinate(lower[i].value);
+          if (x == null || high == null || low == null) continue;
+          context.lineTo(x, high);
+          bottom.push([x, low]);
+          if (upper[i].time > range.to) break;
+        }
+        for (let i = bottom.length - 1; i >= 0; i--) context.lineTo(...bottom[i]);
+        context.closePath();
+        context.fillStyle = "rgba(162, 107, 227, 0.12)";
+        context.fill();
+      });
+    },
+  };
+  return fill;
 }
 
 function createPivotOverlay(chart, series, compact, color) {
