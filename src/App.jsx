@@ -44,7 +44,7 @@ export default function App() {
   const [query, setQuery] = useState("");
   const [chartSymbol, setChartSymbol] = useState(BTC_CHART_SYMBOL);
   const [chartMode, setChartMode] = useState(CHART_MODES.btc);
-  const [btcInterval, setBtcInterval] = useState("1h");
+  const [btcInterval, setBtcInterval] = useState("15m");
   const altChartTimeframe = DEFAULT_ALT_CHART_TIMEFRAME;
   const [chartCandles, setChartCandles] = useState({});
   const [altReconnect, setAltReconnect] = useState(0);
