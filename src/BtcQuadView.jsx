@@ -361,7 +361,6 @@ const BtcQuadChart = memo(function BtcQuadChart({
   const extraBandMiddleLineRefs = useRef([]);
   const pivotLineRefs = useRef([]);
   const pivotOverlayRef = useRef(null);
-  const alertOverlayRef = useRef(null);
   const lrcLineRef = useRef(null);
   const lsmaLineRef = useRef(null);
   const extraLsmaLineRef = useRef(null);
@@ -450,7 +449,6 @@ const BtcQuadChart = memo(function BtcQuadChart({
     () => fullBands.map(band => clipBandLines(band, chartData)),
     [fullBands, chartData]
   );
-  const alert = config.type === "renko" ? fullBands[0]?.middle.at(-1)?.value : null;
   const pivotLineData = useMemo(
     () => showPivots ? toChartPivots(fullChartData, pivotConfig, monthlyCandles) : [],
     [fullChartData, monthlyCandles, pivotConfig, showPivots]
@@ -730,10 +728,6 @@ const BtcQuadChart = memo(function BtcQuadChart({
     };
 
     chartRef.current = chart;
-    if (config.type === "renko") {
-      alertOverlayRef.current = createRenkoAlertOverlay(priceSeries);
-      priceSeries.attachPrimitive(alertOverlayRef.current);
-    }
     priceSeriesRef.current = priceSeries;
     stochRsiKLineRef.current = stochRsiKLine;
     stochRsiDLineRef.current = stochRsiDLine;
@@ -853,7 +847,6 @@ const BtcQuadChart = memo(function BtcQuadChart({
       chart.unsubscribeClick(handleChartClick);
       chart.remove();
       chartRef.current = null;
-      alertOverlayRef.current = null;
       priceSeriesRef.current = null;
       stochRsiKLineRef.current = null;
       stochRsiDLineRef.current = null;
@@ -965,7 +958,6 @@ const BtcQuadChart = memo(function BtcQuadChart({
     const incrementalSync = isHighFrequencyChart(config);
 
     try {
-      if (alertOverlayRef.current) alertOverlayRef.current.signal = alert;
       syncSeriesData(priceSeriesRef.current, chartData, seriesSyncRef.current, "price", incrementalSync);
       syncSeriesData(
         stochRsiKLineRef.current,
@@ -1121,7 +1113,7 @@ const BtcQuadChart = memo(function BtcQuadChart({
       showRecentBars(chartRef.current, getChartVisibleBars(config), chartData.length, getChartRightOffset(config));
       centeredOnceRef.current = true;
     }
-  }, [alert, bandFillData, chartData, config, emaOffset, emaPeriod, extraBollingerBands, extraEmaOffset, extraEmaPeriod, extraLsmaPeriod, extraLsmas, extraMovingAverages, extraVwmaPeriod, fullChartData, interactionRevision, isCompact, lrcPeriod, lsmaPeriod, maOffset, maPeriod, pivotLineData, secondaryBandData, showBbMiddle, showBollingerBands, showEma, showExtraEma, showExtraLsma, showExtraVwma, showLrc, showLsma, showMa, showStochRsi, showStochRsiD, showVwma, stochRsiData, vwmaPeriod]);
+  }, [bandFillData, chartData, config, emaOffset, emaPeriod, extraBollingerBands, extraEmaOffset, extraEmaPeriod, extraLsmaPeriod, extraLsmas, extraMovingAverages, extraVwmaPeriod, fullChartData, interactionRevision, isCompact, lrcPeriod, lsmaPeriod, maOffset, maPeriod, pivotLineData, secondaryBandData, showBbMiddle, showBollingerBands, showEma, showExtraEma, showExtraLsma, showExtraVwma, showLrc, showLsma, showMa, showStochRsi, showStochRsiD, showVwma, stochRsiData, vwmaPeriod]);
 
   const handleToolClick = (event) => {
     if (activeTool === TOOLS.cursor) return;
@@ -1894,60 +1886,6 @@ function createPivotOverlay(chart, series, compact, color) {
     },
     renderer: () => overlay,
     paneViews: () => [overlay],
-  };
-  return overlay;
-}
-
-
-function createRenkoAlertOverlay(series) {
-  const overlay = {
-    signal: null,
-    paneViews: () => [overlay],
-    renderer: () => overlay,
-    zOrder: () => "top",
-    draw(target) {
-      const middle = overlay.signal;
-      if (!Number.isFinite(middle)) return;
-      target.useMediaCoordinateSpace(({ context: ctx, mediaSize: { width, height } }) => {
-        const offset = 0.0022;
-        const stopOffset = 0.0046;
-        const levels = [
-          { side: "STOP SHORT", price: middle * (1 + stopOffset), color: "#1d4ed8" },
-          { side: "LONG", price: middle * (1 + offset), color: "#087650" },
-          { side: "SHORT", price: middle * (1 - offset), color: "#be3446" },
-          { side: "STOP LONG", price: middle * (1 - stopOffset), color: "#1d4ed8" },
-        ].map(level => ({ ...level, y: series.priceToCoordinate(level.price) }));
-        if (levels.some(level => !Number.isFinite(level.y))) return;
-
-        // Keep labels apart while anchoring each guide to its actual price.
-        const gap = Math.min(26, (height - 24) / (levels.length - 1));
-        let nextCenter = 12;
-        ctx.font = "bold 12px sans-serif";
-        levels.forEach(({ side, price, color, y }, index) => {
-          const bottom = height - 12 - gap * (levels.length - 1 - index);
-          const center = Math.max(nextCenter, Math.min(y, bottom));
-          nextCenter = center + gap;
-          const arrow = y < 0 ? "\u2191 " : y > height ? "\u2193 " : "";
-          const label = arrow + side + " em " + formatPrice(price);
-          const w = ctx.measureText(label).width + 16;
-          const x = Math.max(4, width - w - 10);
-          ctx.fillStyle = ctx.strokeStyle = color;
-          if (!arrow) {
-            ctx.setLineDash([4, 3]);
-            ctx.beginPath();
-            ctx.moveTo(Math.max(0, x - 65), y);
-            ctx.lineTo(x - 12, y);
-            ctx.lineTo(x, center);
-            ctx.stroke();
-          }
-          ctx.beginPath();
-          ctx.roundRect(x, center - 11, w, 22, 4);
-          ctx.fill();
-          ctx.fillStyle = "#fff";
-          ctx.fillText(label, x + 8, center + 4);
-        });
-      });
-    },
   };
   return overlay;
 }
