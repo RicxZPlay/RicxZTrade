@@ -965,7 +965,7 @@ input:focus,
   grid-row: 1 / 3;
 }
 
-.btc-quad-card-renko-daily {
+.btc-quad-card-renko-stack {
   grid-column: 2;
 }
 
@@ -1869,7 +1869,7 @@ input:focus,
   .btc-quad-card-normal-15m,
   .btc-quad-card-normal-1m,
   .btc-quad-card-renko-4h,
-  .btc-quad-card-renko-daily {
+  .btc-quad-card-renko-stack {
     grid-column: auto;
     grid-row: auto;
   }

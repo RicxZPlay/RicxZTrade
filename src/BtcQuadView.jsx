@@ -68,8 +68,11 @@ const BTC_INTERVALS = { "1m": 60, "15m": 900, "1h": 3600, "4h": 14400 };
 const renkoChart = BTC_QUAD_CHARTS.find(item => item.id === "renko-1d");
 const renko100Chart = {
   ...renkoChart,
-  id: "renko-1d-100",
-  title: "BTC Renko 1D · 100",
+  id: "renko-1h-100",
+  title: "BTC Renko 1H · 100",
+  interval: "1h",
+  fallbackSeconds: BTC_INTERVALS["1h"],
+  historyLimit: 4000,
   boxSize: 100,
   extraBollingerBands: [],
   extraMaPeriods: [{ period: 1000, offset: 0, color: "#e60092" }],
@@ -1273,7 +1276,7 @@ function getChartCardClassName(config) {
   if (config?.type === "candles") classes.push("btc-quad-card-normal-1m");
   if (config?.id === "candles-15m-lsma") classes.push("btc-quad-card-normal-15m");
   if (config?.id === "renko-4h") classes.push("btc-quad-card-renko-4h");
-  if (config?.interval === "1d" && config.type === "renko") classes.push("btc-quad-card-renko-daily");
+  if (config === renkoChart || config === renko100Chart) classes.push("btc-quad-card-renko-stack");
   return classes.join(" ");
 }
 
