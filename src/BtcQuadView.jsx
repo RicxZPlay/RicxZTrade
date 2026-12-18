@@ -592,8 +592,9 @@ const BtcQuadChart = memo(function BtcQuadChart({
       pivotOverlayRef.current = createPivotOverlay(chart, priceSeries, isCompact, pivotConfig.color);
       priceSeries.attachPrimitive(pivotOverlayRef.current);
     }
-    // Keep native series for autoscaling. The pane primitive draws the projected levels.
+    // Preserve projected dates without letting distant pivots stretch the price scale.
     const pivotLines = Array.from({ length: pivotLineCount }, () => chart.addSeries(LineSeries, {
+      autoscaleInfoProvider: () => null,
       lineVisible: false,
       crosshairMarkerVisible: false,
       color: pivotConfig?.color || BTC_PIVOT_COLOR,
@@ -730,6 +731,11 @@ const BtcQuadChart = memo(function BtcQuadChart({
 
     chartRef.current = chart;
     priceSeriesRef.current = priceSeries;
+    if (config.type === "candles") {
+      for (const line of [...extraBandLines, ...extraBandMiddleLines, ...extraLsmaLines, maLine]) {
+        line?.applyOptions({ autoscaleInfoProvider: () => null });
+      }
+    }
     stochRsiKLineRef.current = stochRsiKLine;
     stochRsiDLineRef.current = stochRsiDLine;
     extraVwmaLineRef.current = extraVwmaLine;
