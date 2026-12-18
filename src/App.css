@@ -965,8 +965,9 @@ input:focus,
   grid-row: 1 / 3;
 }
 
-.btc-quad-card-renko-stack {
+.btc-quad-card-renko {
   grid-column: 2;
+  grid-row: 1 / 3;
 }
 
 .btc-quad-chart-area {
@@ -1862,14 +1863,14 @@ input:focus,
     min-height: 0;
     overflow: hidden;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
     gap: 6px;
   }
 
   .btc-quad-card-normal-15m,
   .btc-quad-card-normal-1m,
   .btc-quad-card-renko-4h,
-  .btc-quad-card-renko-stack {
+  .btc-quad-card-renko {
     grid-column: auto;
     grid-row: auto;
   }

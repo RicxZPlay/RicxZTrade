@@ -55,7 +55,14 @@ export const BTC_RENKO_INTERVALS = {
 };
 export const BTC_QUAD_CHARTS = [
   { id: "renko-4h", title: "BTC Renko 1H", interval: "1h", historyLimit: 3000, fallbackSeconds: 3600, type: "renko", boxSize: BTC_RENKO_THIRTY_MINUTE_BOX_SIZE, extraBollingerBands: [{ color: "#38bdf8", middleColor: "#ffffff", period: 8000, multiplier: 2, showMiddle: true }], projectedDownColor: "#f59e0b", projectedUpColor: "#38bdf8", showBollingerBands: false, showEma: false, showVwma: false, visibleBars: 700 },
-  { id: "renko-1d", title: "BTC Renko 1D", interval: "1d", historyLimit: 365, fallbackSeconds: 86400, type: "renko", boxSize: 20, extraBollingerBands: [{ color: "#38bdf8", period: 80, multiplier: 3, showMiddle: true, middleColor: "#1d4ed8" }], projectedDownColor: "#f59e0b", projectedUpColor: "#38bdf8", showBollingerBands: false, showEma: false, showVwma: false, visibleBars: 700 },
+  {
+    id: "renko-1h-100", title: "BTC Renko 1H · 100", interval: "1h", historyLimit: 4000,
+    fallbackSeconds: 3600, type: "renko", boxSize: 100, visibleBars: 700,
+    extraMaPeriods: [{ period: 1000, offset: 0, color: "#e60092" }],
+    extraLsmaPeriods: [{ period: 1500, color: "#009cff" }],
+    projectedDownColor: "#f59e0b", projectedUpColor: "#38bdf8",
+    showBollingerBands: false, showEma: false, showVwma: false,
+  },
   { id: "candles-15m-lsma", title: "BTC 1H", interval: "1h", historyLimit: 12000, fallbackSeconds: 3600, type: "candles", extraLsmaPeriods: [{ period: 3800, color: "#f8fafc" }], pivots: { type: "woodie", timeframe: "monthly", periodsBack: 4, color: "#f59e0b" }, showBollingerBands: false, showEma: false, showVwma: false, visibleBars: 450 },
   { id: "candles-1s", title: "BTC 1s", interval: "1s", historyLimit: 11500, fallbackSeconds: 1, type: "candles", bbMultiplier: BTC_ONE_SECOND_BB_MULTIPLIER, bbPeriod: BTC_ONE_SECOND_BB_PERIOD, extraBollingerBands: [{ color: "#38bdf8", period: BTC_ONE_SECOND_SECONDARY_BB_PERIOD, multiplier: BTC_ONE_SECOND_SECONDARY_BB_MULTIPLIER }, { period: BTC_ONE_SECOND_BB_PERIOD, multiplier: BTC_ONE_SECOND_THIRD_BB_MULTIPLIER }], showBollingerBands: true, showEma: false, showVwma: false },
   { id: "candles-1m", title: "BTC 15m", interval: "15m", historyLimit: 10000, fallbackSeconds: 900, type: "candles", maPeriod: 800, maOffset: 0, extraLsmaPeriods: [{ period: 3800, color: "#38bdf8" }, { period: 1700, color: "#f8fafc" }], extraBollingerBands: [{ period: 2000, multiplier: 1, color: "#a26be3", middleColor: "#9262c7", showMiddle: true }], pivots: { type: "woodie", timeframe: "monthly", periodsBack: 4, color: "#f59e0b" }, showBollingerBands: false, showEma: false, showVwma: false },

@@ -65,19 +65,7 @@ const HIGH_FREQUENCY_VISIBLE_BARS = 1500;
 const INITIAL_CANDLE_HISTORY_LIMIT = 4200;
 const BTC_CANDLE_CHART_ID = "candles-1m";
 const BTC_INTERVALS = { "1m": 60, "15m": 900, "1h": 3600, "4h": 14400 };
-const renkoChart = BTC_QUAD_CHARTS.find(item => item.id === "renko-1d");
-const renko100Chart = {
-  ...renkoChart,
-  id: "renko-1h-100",
-  title: "BTC Renko 1H · 100",
-  interval: "1h",
-  fallbackSeconds: BTC_INTERVALS["1h"],
-  historyLimit: 4000,
-  boxSize: 100,
-  extraBollingerBands: [],
-  extraMaPeriods: [{ period: 1000, offset: 0, color: "#e60092" }],
-  extraLsmaPeriods: [{ period: 1500, color: "#009cff" }],
-};
+const renkoChart = BTC_QUAD_CHARTS.find(item => item.id === "renko-1h-100");
 const candleChart = BTC_QUAD_CHARTS.find(item => item.id === BTC_CANDLE_CHART_ID);
 const TOOLS = {
   cursor: "cursor",
@@ -103,7 +91,6 @@ export default function BtcQuadView({ embedded = false, onClose, onFullscreen, t
       title: `BTC ${interval}`, fallbackSeconds: BTC_INTERVALS[interval],
     },
     renkoChart,
-    renko100Chart,
   ], [interval]);
   const btcPrice = useMemo(() => {
     const sourceCandles = visibleCharts.map(item => chartCandles[item.id]).find(data => data?.length);
@@ -1191,7 +1178,7 @@ const BtcQuadChart = memo(function BtcQuadChart({
   return (
     <article className={getChartCardClassName(config)}>
       <div className="btc-quad-card-header">
-        <strong>{config.id === renkoChart.id ? `${config.title} · ${config.boxSize}` : config.title}</strong>
+        <strong>{config.title}</strong>
         {config.type === "candles" && (
           <div className="btc-intervals" role="group" aria-label="Período das velas BTC">
             {Object.keys(BTC_INTERVALS).map(value => (
@@ -1276,7 +1263,7 @@ function getChartCardClassName(config) {
   if (config?.type === "candles") classes.push("btc-quad-card-normal-1m");
   if (config?.id === "candles-15m-lsma") classes.push("btc-quad-card-normal-15m");
   if (config?.id === "renko-4h") classes.push("btc-quad-card-renko-4h");
-  if (config === renkoChart || config === renko100Chart) classes.push("btc-quad-card-renko-stack");
+  if (config === renkoChart) classes.push("btc-quad-card-renko");
   return classes.join(" ");
 }
 
